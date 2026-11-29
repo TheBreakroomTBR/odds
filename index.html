@@ -59,6 +59,9 @@ select,input{background:var(--panel2);color:var(--txt);border:1px solid var(--li
 .hist{font-size:12px;color:var(--mute);letter-spacing:.5px}
 details summary{cursor:pointer;color:var(--gold);font-size:14px}
 .toast{position:fixed;bottom:18px;right:18px;background:var(--gold);color:#1a0f00;padding:10px 16px;border-radius:8px;font-weight:700;display:none;z-index:20}
+.dd{background:linear-gradient(135deg,#2a1a07,#1a0f26);border:1px solid var(--gold);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.dd h2{margin:0 0 4px;color:var(--gold2);font-size:26px;letter-spacing:1px}
+.dd .leg{padding:6px 0;border-bottom:1px solid #ffffff14}
 .legend{color:var(--mute);font-size:14px;margin-bottom:12px;line-height:1.5}
 @media(max-width:520px){.grid{grid-template-columns:1fr}}
 </style>
@@ -67,7 +70,7 @@ details summary{cursor:pointer;color:var(--gold);font-size:14px}
 <header>
   <div class="logo">EDGE<span> INDEX</span></div>
   <nav id="sports"></nav>
-  <nav><button id="tabBoard" class="on">Board</button><button id="tabRecs">Recs</button><button id="tabTrack">Tracker</button></nav>
+  <nav><button id="tabToday" class="on">Today</button><button id="tabBoard">Board</button><button id="tabRecs">Recs</button><button id="tabTrack">Tracker</button></nav>
   <div class="right">
     <label>Unit $ <input id="unit" type="number" min="1" style="width:70px"></label>
     <label>Min idx <input id="minIdx" type="number" value="0" style="width:56px"></label>
@@ -206,7 +209,7 @@ function gameCard(g, min) {
 async function loadProps(g, box, btn) {
   btn.disabled = true; btn.textContent = 'Scoring props…';
   try {
-    const q = new URLSearchParams({ sport: S.sport, event: g.id, home: g.espn.homeId, away: g.espn.awayId, wx: g.weatherSev || 0 });
+    const q = new URLSearchParams({ sport: S.sport, event: g.id, home: g.espn.homeId, away: g.espn.awayId, wx: g.weatherSev || 0, hn: g.home, an: g.away, t: g.commence });
     const r = await api('props?' + q);
     if (r.quota?.remaining && r.quota.provider !== 'sharpapi') $('#quota').textContent = `Odds API: ${r.quota.remaining} left`;
     S.props[g.id] = r.props;
@@ -286,12 +289,71 @@ async function loadTracker() {
 /* ---------- shell ---------- */
 function drawNav() {
   const n = $('#sports'); n.innerHTML = '';
-  SPORTS.forEach(([k, l]) => n.append(el('button', { class: S.sport === k ? 'on' : '', onclick: () => { S.sport = k; store.set('edge.sport', k); drawNav(); setView('board'); } }, l)));
+  SPORTS.forEach(([k, l]) => n.append(el('button', { class: S.sport === k ? 'on' : '', onclick: () => { S.sport = k; store.set('edge.sport', k); drawNav(); setView('today'); } }, l)));
 }
 function setView(v) {
   S.view = v;
-  $('#tabBoard').className = v === 'board' ? 'on' : ''; $('#tabRecs').className = v === 'recs' ? 'on' : ''; $('#tabTrack').className = v === 'track' ? 'on' : '';
-  v === 'board' ? loadBoard() : v === 'recs' ? loadRecs() : loadTracker();
+  for (const [id, k] of [['#tabToday', 'today'], ['#tabBoard', 'board'], ['#tabRecs', 'recs'], ['#tabTrack', 'track']]) $(id).className = v === k ? 'on' : '';
+  $('#sports').style.display = v === 'today' ? 'none' : '';
+  v === 'today' ? loadToday() : v === 'board' ? loadBoard() : v === 'recs' ? loadRecs() : loadTracker();
+}
+$('#tabToday').onclick = () => setView('today');
+
+/* ---------- today (front page) ---------- */
+async function loadToday() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading">LOADING TODAY\'S BEST…</div>';
+  try {
+    const d = await api('today');
+    main.innerHTML = '';
+    const dd = d.double, pv = d.preview, rec = d.doubleRecord;
+    const ddBox = el('div', { class: 'dd' });
+    ddBox.append(el('div', { class: 'meta' }, `DAILY DOUBLE · ${d.day} · record ${recStat(rec)} · ${fmtU(rec.units)}`));
+    if (dd) {
+      ddBox.append(el('h2', {}, `${am(dd['Odds Taken'])} · ${dd['Model Prob %']}% model hit`), el('div', { class: 'meta' }, `Locked · EV ${dd['EV %'] > 0 ? '+' : ''}${dd['EV %']}% · ${dd.Result}${dd.Profit != null ? ' · ' + fmtU(dd.Profit) : ''}`));
+      (dd.legs || []).forEach((l) => ddBox.append(el('div', { class: 'leg' }, el('b', {}, l.Pick), ` ${am(l['Odds Taken'])} · idx ${l.Index} · ${(l.Sport || '').toUpperCase()} · ${new Date(l.Commence).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`, l.Result !== 'Pending' ? el('span', { class: 'tag ' + (l.Result === 'Win' ? 'good' : l.Result === 'Loss' ? 'bad' : ''), style: 'margin-left:8px' }, l.Result) : null)));
+    } else if (pv) {
+      ddBox.append(el('h2', {}, `${am(pv.american)} · ${pv.p}% model hit`), el('div', { class: 'meta' }, `Preview (locks after the morning scan) · EV ${pv.ev > 0 ? '+' : ''}${pv.ev}%`));
+      pv.legs.forEach((l) => ddBox.append(el('div', { class: 'leg' }, el('b', {}, l.Pick), ` ${am(l['Odds Taken'])} · idx ${l.Index} · ${(l.Sport || '').toUpperCase()}`)));
+      ddBox.append(el('div', { class: 'toolbar', style: 'padding:10px 0 0' }, el('button', { class: 'btn gold', onclick: async (e) => { e.currentTarget.disabled = true; await api('today', { method: 'POST' }).catch((x) => toast(x.message)); loadToday(); } }, 'Lock it now')));
+    } else {
+      ddBox.append(el('h2', {}, 'No double yet'), el('div', { class: 'meta' }, 'Needs 70+ recs today that combine to about +100 (decimal 1.85–2.60). Check after the 11 AM scan or hit Generate now on the Recs tab.'));
+    }
+    main.append(ddBox);
+
+    main.append(el('div', { class: 'section' }, `Best of today — all sports (${d.top.length})`));
+    const tb = el('tbody');
+    d.top.slice(0, 20).forEach((r) => {
+      const btn = el('button', { class: 'btn sm ' + (r.Taken ? '' : 'gold') }, r.Taken ? 'Taken ✓' : 'I took it');
+      if (r.Taken || r.Result !== 'Pending') btn.disabled = true; else btn.onclick = () => takeRec(r, btn);
+      tb.append(el('tr', {},
+        el('td', {}, el('span', { class: 'tag' }, (r.Sport || '').toUpperCase())),
+        el('td', {}, el('b', {}, r.Pick), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
+        el('td', {}, new Date(r.Commence).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })),
+        el('td', { class: 'num' }, am(r['Odds Taken'])),
+        el('td', { class: 'num' }, r['Model Prob %'] != null ? r['Model Prob %'].toFixed(1) + '%' : '—'),
+        idxCell(r.Index, r.Tier),
+        el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, r.Result === 'Pending' ? btn : el('b', {}, r.Result))));
+    });
+    if (!d.top.length) tb.append(el('tr', {}, el('td', { colspan: 7, class: 'hist' }, 'No 70+ recs logged for today yet. They arrive with the 11 AM scan, or use Generate now on the Recs tab.')));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Sport', 'Pick', 'Start', 'Odds', 'Model', 'Index', ''].map((h) => el('th', {}, h)))), tb)));
+
+    main.append(el('div', { class: 'section' }, '70+ record by sport'));
+    const sr = el('tbody');
+    d.sportRecord.forEach((x) => sr.append(el('tr', {}, el('td', {}, el('b', {}, (x.sport || '').toUpperCase())),
+      el('td', { class: 'num' }, recStat(x.all)), el('td', { class: 'num' }, x.all.winPct != null ? x.all.winPct + '%' : '—'), el('td', { class: 'num ' + cls(x.all.units) }, fmtU(x.all.units)),
+      el('td', { class: 'num ' + cls(x.all.avgClv) }, x.all.avgClv != null ? x.all.avgClv + '%' : '—'),
+      el('td', { class: 'num' }, recStat(x.last7)), el('td', { class: 'num ' + cls(x.last7.units) }, fmtU(x.last7.units)))));
+    if (!d.sportRecord.length) sr.append(el('tr', {}, el('td', { colspan: 7, class: 'hist' }, 'Fills in as recs get graded (about 3 hours after each game).')));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Sport', 'W-L', 'Hit %', 'Units', 'CLV', 'Last 7', 'Last 7 units'].map((h) => el('th', {}, h)))), sr)));
+
+    if (d.doubleHistory.length) {
+      main.append(el('div', { class: 'section' }, 'Daily Double history'));
+      main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Day', 'Pick', 'Odds', 'Result', 'P/L'].map((h) => el('th', {}, h)))),
+        el('tbody', {}, ...d.doubleHistory.map((h) => el('tr', {}, el('td', {}, h.day), el('td', {}, h.pick.replace('Daily Double: ', '')), el('td', { class: 'num' }, am(h.odds)),
+          el('td', { class: h.result === 'Win' ? 'pos' : h.result === 'Loss' ? 'neg' : '' }, el('b', {}, h.result)), el('td', { class: 'num ' + cls(h.profit) }, h.profit != null ? fmtU(h.profit) : '')))))));
+    }
+  } catch (e) { main.innerHTML = ''; main.append(el('div', { class: 'err' }, 'Today error: ' + e.message)); }
 }
 $('#tabRecs').onclick = () => setView('recs');
 
@@ -319,7 +381,7 @@ async function loadRecs() {
     const d = await api('picks'); const R = d.recs; const o = R.overall;
     main.innerHTML = '';
     const k = (v, l) => el('div', { class: 'kpi' }, el('b', {}, v ?? '—'), el('span', {}, l));
-    main.append(el('div', { class: 'legend' }, `Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: index ≥ 65 and EV ≥ +1%, odds between −250 and +250, max 4 props per game, one per player. 1 unit flat.`));
+    main.append(el('div', { class: 'legend' }, `Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: every pick with index ≥ 70 and non-negative EV, odds between −300 and +300, up to 12 props per game and 2 per player. 1 unit flat.`));
     main.append(el('div', { class: 'kpis' },
       k(recStat(o), 'Rec record'), k(o.winPct != null ? o.winPct + '%' : '—', `Hit rate (model ${o.expWinPct ?? '—'}%)`), k(fmtU(o.units), 'Units'), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
       k(o.avgClv != null ? (o.avgClv > 0 ? '+' : '') + o.avgClv + '%' : '—', 'Avg CLV'), k(o.beatClose != null ? o.beatClose + '%' : '—', 'Beat close'),
@@ -376,7 +438,7 @@ $('#refresh').onclick = () => setView(S.view);
 $('#minIdx').oninput = () => S.board && S.view === 'board' && renderBoard();
 $('#unit').value = store.get('edge.unit', '25');
 $('#unit').oninput = () => store.set('edge.unit', $('#unit').value);
-drawNav(); setView('board');
+drawNav(); setView('today');
 </script>
 </body>
 </html>

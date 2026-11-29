@@ -8,6 +8,7 @@ A single-page board with FanDuel as the base book. Every game line and player pr
    | Key | Value |
    |---|---|
    | `SHARPAPI_KEY` | free key from sharpapi.io (starts `sk_live_`). When this is set, SharpAPI becomes the odds source |
+| `SGO_API_KEY` | free key from sportsgameodds.com. This is where FanDuel player props come from (NBA, NFL, NHL) |
 | `ODDS_API_KEY` | optional: only needed if you set `ODDS_PROVIDER=theoddsapi` |
    | `AIRTABLE_TOKEN` | PAT with `data.records:read` + `data.records:write` on the base below (copy it once, because viewing it again invalidates it) |
    | `AIRTABLE_BASE_ID` | `applXAtq64sWiOQKL` (already created: "Edge Index — Bet Database") |
@@ -40,14 +41,22 @@ Tiers: **75+ STRONG · 65–74 LEAN · 36–64 PASS · ≤35 FADE**
 - **Bet** = real money (stake = the unit box). **Track** / "Track all ≥65" = paper picks that build calibration data at no cost.
 - The Tracker tab shows win % vs the model's expected %, ROI, and avg CLV, broken out by index bucket. If the 75+ bucket doesn't beat the 55–64 bucket on CLV after about 200 picks, tune the weights in `lib/scoring.js`.
 
+## Today page + Daily Double
+- **Today** is the front page. It shows every 70+ rec for today across all sports, ranked by index, plus the 70+ record for each sport.
+- **Daily Double:** after the morning scan, the app picks one bet or a 2–3 leg parlay from today's recs that pays about 2x (decimal 1.85–2.60, roughly +85 to +160), choosing whatever has the highest model win probability.
+  - It never combines two picks from the same game.
+  - It's locked once a day, and graded when its last leg settles.
+  - **Lock it now** locks the preview early.
+  - Tune the payout range with `DD_MIN_DEC` and `DD_MAX_DEC`.
+
 ## Recommendations (auto-logged, graded whether you bet them or not)
 - Every 2 hours, `recommender` scans each sport. It logs any market that clears all of these rules as a **Rec** row:
-  - index ≥ 65
-  - EV ≥ +1% at FanDuel's current price
-  - odds between −250 and +250
+  - index ≥ 70
+  - EV not negative at FanDuel's current price
+  - odds between −300 and +300
 - What gets scanned:
   - game lines starting within 30 hours
-  - props for games starting within 10 hours, with at most 4 per game and 1 per player
+  - props for games starting within 10 hours, with up to 12 per game and 2 per player
 - Each rec is logged **once**, at the price available when it was made, so a moved line never creates a duplicate. The closer adds the closing line and CLV, and the grader settles it like any other pick at a flat 1 unit.
 - Taking a rec:
   - **Recs tab → "I took it"** asks for the odds you actually got. It then logs a linked Bet and ticks `Taken` on the rec.
