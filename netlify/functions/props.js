@@ -6,7 +6,7 @@ const { json } = require('../../lib/util');
 exports.handler = async (event) => {
   const q = event.queryStringParameters || {};
   try {
-    return json(200, await buildProps({ sport: (q.sport || '').toLowerCase(), event: q.event, home: q.home, away: q.away, wx: q.wx, markets: q.markets ? q.markets.split(',') : undefined }));
+    return json(200, await buildProps({ sport: (q.sport || '').toLowerCase(), event: q.event, home: q.home, away: q.away, wx: q.wx, homeName: q.hn, awayName: q.an, commence: q.t, markets: q.markets ? q.markets.split(',') : undefined }));
   } catch (e) {
     return json(/required|No prop/.test(e.message) ? 400 : 500, { error: e.message });
   }

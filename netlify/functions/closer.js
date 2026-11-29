@@ -12,6 +12,7 @@ exports.handler = async () => {
     const now = Date.now();
     const recs = (await at.list(`AND({Result}='Pending', {Closing Odds}=BLANK())`, 500))
       .map((r) => ({ id: r.id, ...r.fields }))
+      .filter((r) => r.Kind !== 'Parlay')
       .filter((r) => { const t = new Date(r.Commence).getTime(); return t - now < 15 * 60e3 && t - now > -10 * 60e3; });
     if (!recs.length) return json(200, { closed: 0 });
 
@@ -24,7 +25,15 @@ exports.handler = async () => {
       const list = byEvent[key];
       const markets = [...new Set(list.map((r) => (r.Kind === 'Prop' ? r['Stat Key'] : MK[r.Market])))];
       let ev;
-      try { ({ event: ev } = await odds.eventOdds(cfg.oddsKey, evId, markets)); } catch { continue; }
+      const [away, home] = String(list[0].Event || '').split(' @ ');
+      const propMk = markets.filter((m) => String(m).startsWith('player_')), mainMk = markets.filter((m) => !String(m).startsWith('player_'));
+      try {
+        const parts = [];
+        if (mainMk.length) parts.push((await odds.eventOdds(cfg.oddsKey, evId, mainMk)).event);
+        if (propMk.length) parts.push((await odds.propsOdds({ oddsKey: cfg.oddsKey, eventId: evId, markets: propMk, home, away, commence: list[0].Commence })).event);
+        ev = { ...(parts[0] || {}), home_team: parts[0]?.home_team || home, away_team: parts[0]?.away_team || away,
+          bookmakers: [{ key: 'fanduel', markets: parts.flatMap((p) => (p.bookmakers || []).find((b) => b.key === 'fanduel')?.markets || []) }] };
+      } catch { continue; }
       const fd = (ev.bookmakers || []).find((b) => b.key === 'fanduel'); if (!fd) continue;
       for (const r of list) {
         const m = fd.markets.find((x) => x.key === (r.Kind === 'Prop' ? r['Stat Key'] : MK[r.Market])); if (!m) continue;

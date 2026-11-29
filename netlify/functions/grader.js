@@ -4,6 +4,7 @@ const espn = require('../../lib/espn');
 const { SPORTS } = require('../../lib/sports');
 const { statValue } = require('../../lib/scoring');
 const { amToDec, json } = require('../../lib/util');
+const { gradeParlay } = require('../../lib/daily');
 
 function profit(result, odds, stake) {
   if (result === 'Win') return +(stake * (amToDec(odds) - 1)).toFixed(2);
@@ -16,9 +17,11 @@ exports.handler = async () => {
     const now = Date.now();
     const recs = (await at.list(`{Result}='Pending'`, 500)).map((r) => ({ id: r.id, ...r.fields }))
       .filter((r) => now - new Date(r.Commence).getTime() > 2.5 * 3600e3);
+    recs.sort((a, b) => (a.Kind === 'Parlay') - (b.Kind === 'Parlay'));
     const summaries = {};
     const updates = [];
     for (const r of recs) {
+      if (r.Kind === 'Parlay') { const f = await gradeParlay(r).catch(() => null); if (f) updates.push({ id: r.id, fields: f }); continue; }
       const cfg = SPORTS[r.Sport]; if (!cfg || !r['ESPN Event ID']) continue;
       try {
         let actual, result;

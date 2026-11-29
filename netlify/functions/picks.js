@@ -1,29 +1,11 @@
 // GET /api/picks → bets/tracked picks, the recommendation record, and calibration
 const at = require('../../lib/airtable');
 const { json } = require('../../lib/util');
+const { summarize } = require('../../lib/stats');
 
 const BUCKETS = [[0, 55], [55, 65], [65, 75], [75, 101]];
 const GRADED = ['Win', 'Loss', 'Push'];
 
-function summarize(list) {
-  const dec = list.filter((r) => r.Result !== 'Push');
-  const wins = dec.filter((r) => r.Result === 'Win').length;
-  const stake = list.reduce((s, r) => s + (r.Stake || 1), 0);
-  const profit = list.reduce((s, r) => s + (r.Profit || 0), 0);
-  // units: normalise every pick to 1u so rec performance is comparable regardless of stake
-  const units = list.reduce((s, r) => s + (r.Profit || 0) / (r.Stake || 1), 0);
-  const clv = list.map((r) => r['CLV %']).filter((x) => x != null);
-  const exp = dec.reduce((s, r) => s + (r['Model Prob %'] || 0) / 100, 0);
-  return {
-    n: list.length, wins, losses: dec.length - wins, pushes: list.length - dec.length,
-    winPct: dec.length ? +(100 * wins / dec.length).toFixed(1) : null,
-    expWinPct: dec.length ? +(100 * exp / dec.length).toFixed(1) : null,
-    roi: stake ? +(100 * profit / stake).toFixed(1) : null,
-    profit: +profit.toFixed(2), units: +units.toFixed(2),
-    avgClv: clv.length ? +(clv.reduce((a, b) => a + b, 0) / clv.length).toFixed(2) : null,
-    beatClose: clv.length ? +(100 * clv.filter((x) => x > 0).length / clv.length).toFixed(0) : null,
-  };
-}
 const groupBy = (list, f) => list.reduce((m, r) => ((m[f(r) || '—'] ||= []).push(r), m), {});
 const sumGroups = (g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, summarize(v)]));
 
@@ -31,8 +13,9 @@ exports.handler = async () => {
   try {
     const rows = (await at.list('', 4000)).map((r) => ({ id: r.id, ...r.fields }));
     const graded = rows.filter((r) => GRADED.includes(r.Result));
-    const mine = rows.filter((r) => r.Type !== 'Rec');
-    const mineG = graded.filter((r) => r.Type !== 'Rec');
+    const MINE = (r) => r.Type === 'Bet' || r.Type === 'Tracked';
+    const mine = rows.filter(MINE);
+    const mineG = graded.filter(MINE);
 
     // --- Recommendation record (independent of what you bet) ---
     const recs = rows.filter((r) => r.Type === 'Rec');
@@ -59,7 +42,7 @@ exports.handler = async () => {
       total: recs.length,
     };
 
-    const calibration = BUCKETS.map(([lo, hi]) => ({ range: `${lo}-${hi === 101 ? 100 : hi - 1}`, ...summarize(graded.filter((r) => r.Index >= lo && r.Index < hi)) }));
+    const calibration = BUCKETS.map(([lo, hi]) => ({ range: `${lo}-${hi === 101 ? 100 : hi - 1}`, ...summarize(graded.filter((r) => r.Kind !== 'Parlay' && r.Index >= lo && r.Index < hi)) }));
     const byType = { Bet: summarize(graded.filter((r) => r.Type === 'Bet')), Tracked: summarize(graded.filter((r) => r.Type === 'Tracked')), Rec: recReport.overall };
     const byKind = { Game: summarize(graded.filter((r) => r.Kind === 'Game')), Prop: summarize(graded.filter((r) => r.Kind === 'Prop')) };
     return json(200, {
