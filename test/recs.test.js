@@ -38,8 +38,8 @@ const { run } = require('../lib/recs');
   assert(!picks.some((p) => /Over 220.5/.test(p)), 'index 60 total excluded');
   assert(!picks.some((p) => /Home A ML/.test(p)), '-400 chalk excluded');
   assert(!picks.some((p) => /Under 230.5/.test(p)), 'game 40h out excluded');
-  assert(picks.includes('Star One Over 25.5 Points') && !picks.some((p) => /Assists/.test(p)), 'one prop per player');
-  assert(picks.includes('Role Guy Under 7.5 Rebounds') && !picks.some((p) => /Low Guy/.test(p)));
+  assert(picks.includes('Star One Over 25.5 Points') && picks.includes('Star One Over 6.5 Assists'), 'up to 2 props per player');
+  assert(!picks.some((p) => /Role Guy|Low Guy/.test(p)), 'below-70 props excluded');
   assert.equal(store.Picks.every((x) => x.fields.Type === 'Rec' && x.fields.Result === 'Pending' && x.fields['Rec Key']), true);
   assert.equal(store.Scans.length, 1);
 
