@@ -1,0 +1,54 @@
+// Scheduled every 10 min: captures FanDuel closing price for pending picks starting within 15 min → CLV.
+// CLV % = (no-vig closing prob × decimal odds taken − 1) × 100. Positive = you beat the close.
+const at = require('../../lib/airtable');
+const odds = require('../../lib/odds');
+const { SPORTS } = require('../../lib/sports');
+const { amToDec, amToProb, devig2, json } = require('../../lib/util');
+
+const MK = { ML: 'h2h', Spread: 'spreads', Total: 'totals' };
+
+exports.handler = async () => {
+  try {
+    const now = Date.now();
+    const recs = (await at.list(`AND({Result}='Pending', {Closing Odds}=BLANK())`, 500))
+      .map((r) => ({ id: r.id, ...r.fields }))
+      .filter((r) => { const t = new Date(r.Commence).getTime(); return t - now < 15 * 60e3 && t - now > -10 * 60e3; });
+    if (!recs.length) return json(200, { closed: 0 });
+
+    const byEvent = {};
+    for (const r of recs) (byEvent[`${r.Sport}|${r['Odds Event ID']}`] ||= []).push(r);
+    const updates = [];
+    for (const key of Object.keys(byEvent)) {
+      const [sport, evId] = key.split('|');
+      const cfg = SPORTS[sport]; if (!cfg) continue;
+      const list = byEvent[key];
+      const markets = [...new Set(list.map((r) => (r.Kind === 'Prop' ? r['Stat Key'] : MK[r.Market])))];
+      let ev;
+      try { ({ event: ev } = await odds.eventOdds(cfg.oddsKey, evId, markets)); } catch { continue; }
+      const fd = (ev.bookmakers || []).find((b) => b.key === 'fanduel'); if (!fd) continue;
+      for (const r of list) {
+        const m = fd.markets.find((x) => x.key === (r.Kind === 'Prop' ? r['Stat Key'] : MK[r.Market])); if (!m) continue;
+        let mine, other;
+        if (r.Kind === 'Prop') {
+          const outs = m.outcomes.filter((o) => (o.description || o.name) === r.Player);
+          mine = outs.find((o) => o.name === r.Selection); other = outs.find((o) => o.name !== r.Selection);
+        } else if (r.Market === 'Total') {
+          mine = m.outcomes.find((o) => o.name === r.Selection.split(' ')[0]); other = m.outcomes.find((o) => o !== mine);
+        } else {
+          const team = r['Side Key'] === 'home' ? ev.home_team : ev.away_team;
+          mine = m.outcomes.find((o) => o.name === team); other = m.outcomes.find((o) => o !== mine);
+        }
+        if (!mine) continue;
+        const sameLine = mine.point == null || r.Line == null || Number(mine.point) === Number(r.Line);
+        const pClose = other ? devig2(mine.price, other.price)[0] : amToProb(mine.price) / 1.07;
+        const fields = { 'Closing Odds': mine.price, 'Closing Line': mine.point ?? null };
+        if (sameLine) fields['CLV %'] = +((pClose * amToDec(r['Odds Taken']) - 1) * 100).toFixed(2);
+        updates.push({ id: r.id, fields });
+      }
+    }
+    if (updates.length) await at.update(updates);
+    return json(200, { closed: updates.length });
+  } catch (e) {
+    return json(500, { error: e.message });
+  }
+};
