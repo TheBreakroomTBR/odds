@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDGE INDEX — FanDuel Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0814;--panel:#160e22;--panel2:#1f1430;--line:#2e2142;--gold:#e8b931;--gold2:#ffd96a;--txt:#f3eefb;--mute:#9b8fb0;--green:#3fd68a;--red:#ff5c7a;--amber:#ffb547}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#2a1446 0%,var(--bg) 55%);color:var(--txt);font-family:'Saira Condensed',system-ui,sans-serif;font-size:16px;min-height:100vh}
+header{display:flex;align-items:center;gap:18px;padding:16px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,8,20,.92);backdrop-filter:blur(8px);z-index:5;flex-wrap:wrap}
+.logo{font-weight:800;font-size:28px;letter-spacing:2px;color:var(--gold)}
+.logo span{color:var(--txt)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button,.btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);padding:6px 14px;border-radius:6px;font:600 15px 'Saira Condensed';letter-spacing:1px;cursor:pointer;text-transform:uppercase}
+nav button.on{background:var(--gold);color:#1a0f00;border-color:var(--gold)}
+.btn.gold{background:var(--gold);color:#1a0f00;border-color:var(--gold)}
+.btn.sm{padding:3px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.right{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--mute);font-size:14px}
+main{padding:18px 22px;max-width:1400px;margin:0 auto}
+.strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+.chip{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:8px 12px;min-width:210px;cursor:pointer}
+.chip b{color:var(--gold2)}
+.chip small{color:var(--mute);display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card h3{margin:0;font-size:21px;font-weight:700;letter-spacing:.5px}
+.ch{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.meta{color:var(--mute);font-size:14px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tag{font-size:12px;padding:2px 7px;border-radius:4px;background:var(--panel2);border:1px solid var(--line);color:var(--mute);letter-spacing:.5px}
+.tag.warn{color:var(--amber);border-color:#5a4320}.tag.bad{color:var(--red);border-color:#5a2030}.tag.good{color:var(--green);border-color:#1f5a3d}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{color:var(--mute);font-weight:500;text-align:left;padding:6px 8px;font-size:13px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid #22183255}
+tr:hover td{background:#ffffff06}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.idx{display:flex;align-items:center;gap:6px;min-width:96px}
+.bar{flex:1;height:7px;background:#2b2040;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+.tier{font-weight:700;font-size:12px;letter-spacing:1px}
+.STRONG{color:var(--gold2)}.LEAN{color:var(--green)}.PASS{color:var(--mute)}.FADE{color:var(--red)}
+.foot{padding:10px 14px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mute)}
+.foot a{color:var(--gold)}
+.props{padding:0 0 10px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px}
+select,input{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:500 15px 'Saira Condensed'}
+.loading{color:var(--mute);padding:40px;text-align:center;font-size:20px;letter-spacing:2px}
+.err{color:var(--red);padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:30px;color:var(--gold2);font-weight:700}
+.kpi span{color:var(--mute);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.section{font-size:20px;font-weight:700;letter-spacing:1.5px;color:var(--gold);margin:22px 0 8px;text-transform:uppercase}
+.hist{font-size:12px;color:var(--mute);letter-spacing:.5px}
+details summary{cursor:pointer;color:var(--gold);font-size:14px}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--gold);color:#1a0f00;padding:10px 16px;border-radius:8px;font-weight:700;display:none;z-index:20}
+.legend{color:var(--mute);font-size:14px;margin-bottom:12px;line-height:1.5}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">EDGE<span> INDEX</span></div>
+  <nav id="sports"></nav>
+  <nav><button id="tabBoard" class="on">Board</button><button id="tabRecs">Recs</button><button id="tabTrack">Tracker</button></nav>
+  <div class="right">
+    <label>Unit $ <input id="unit" type="number" min="1" style="width:70px"></label>
+    <label>Min idx <input id="minIdx" type="number" value="0" style="width:56px"></label>
+    <span id="quota"></span>
+    <button class="btn sm" id="refresh">Refresh</button>
+  </div>
+</header>
+<main id="main"><div class="loading">LOADING…</div></main>
+<div class="toast" id="toast"></div>
+
+<script>
+const SPORTS = [['nfl','NFL'],['nba','NBA'],['nhl','NHL'],['ncaaf','NCAAF'],['ncaab','NCAAB']];
+const S = { sport: 'nba', view: 'board', board: null, props: {}, pickBag: [] };
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+S.sport = store.get('edge.sport', 'nba');
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v); } for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
+const am = (x) => x == null ? '—' : (x > 0 ? '+' + x : '' + x);
+const pc = (x, d = 1) => x == null || !isFinite(x) ? '—' : (x * 100).toFixed(d) + '%';
+const sg = (x, d = 1) => x == null || !isFinite(x) ? '—' : (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%';
+const cls = (x) => x > 0 ? 'pos' : x < 0 ? 'neg' : '';
+const idxColor = (i) => i >= 75 ? 'var(--gold2)' : i >= 65 ? 'var(--green)' : i <= 35 ? 'var(--red)' : '#6f6390';
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2600); };
+const unit = () => Number($('#unit').value) || 1;
+
+function idxCell(i, tier) {
+  return el('td', {}, el('div', { class: 'idx' }, el('b', { style: `color:${idxColor(i)};width:26px` }, String(i)), el('div', { class: 'bar' }, el('i', { style: `width:${i}%;background:${idxColor(i)}` })), el('span', { class: 'tier ' + tier }, tier)));
+}
+
+async function api(path, opts) {
+  const r = await fetch('/api/' + path, opts);
+  const j = await r.json().catch(() => ({ error: 'Bad response' }));
+  if (!r.ok || j.error) throw new Error(j.error || r.status);
+  return j;
+}
+
+/* ---------- logging ---------- */
+async function logPicks(list, type = 'Bet') {
+  try {
+    const picks = list.map((p) => ({ ...p, type, stake: type === 'Bet' ? unit() : 1 }));
+    const r = await api('log-pick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks }) });
+    toast(`Logged ${r.created} ${type === 'Bet' ? 'bet' : 'tracked pick'}${r.created > 1 ? 's' : ''}`);
+  } catch (e) { toast('Log failed: ' + e.message); }
+}
+function gamePick(g, m) {
+  const sideKey = /^Home/.test(m.side) ? 'home' : /^Away/.test(m.side) ? 'away' : /^Over/.test(m.side) ? 'over' : 'under';
+  let line = null;
+  if (m.market === 'Spread') line = sideKey === 'home' ? g.odds.spread.homePoint : -g.odds.spread.homePoint;
+  if (m.market === 'Total') line = g.odds.total.point;
+  const team = sideKey === 'home' ? g.home : sideKey === 'away' ? g.away : '';
+  const sel = m.market === 'Total' ? m.side : m.side.replace(/^Home|^Away/, team);
+  return { pick: `${sel} (${g.away} @ ${g.home})`, sport: S.sport, kind: 'Game', event: `${g.away} @ ${g.home}`, commence: g.commence, market: m.market, selection: m.market === 'Total' ? m.side : sideKey, sideKey, line, price: m.price, index: m.index, tier: m.tier, pModel: m.pModel, pFair: m.pFair, edge: m.edge, ev: m.ev, factors: g.factors, oddsEventId: g.id, espnEventId: g.espn?.id };
+}
+function propPick(g, p) {
+  const b = p.best;
+  return { pick: `${p.player} ${b.side} ${b.side === 'Yes' ? '' : p.line + ' '}${p.label}`.replace(/\s+/g, ' '), sport: S.sport, kind: 'Prop', event: `${g.away} @ ${g.home}`, commence: g.commence, market: p.label, selection: b.side, sideKey: b.side.toLowerCase(), player: p.player, line: p.line, price: b.price, index: b.index, tier: b.tier, pModel: b.pModel, pFair: b.pFair, edge: b.edge, ev: b.ev, factors: [...(p.factors || []), { k: 'History', v: `L5 ${p.stats.L5} L10 ${p.stats.L10} Szn ${p.stats.season} vsOpp ${p.stats.vsOpp} (over)` }], oddsEventId: g.id, espnEventId: g.espn?.id, athleteId: p.athleteId, statKey: p.market };
+}
+
+/* ---------- board ---------- */
+async function loadBoard() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading">PULLING FANDUEL LINES, FORM, INJURIES & WEATHER…</div>';
+  try {
+    S.board = await api('board?sport=' + S.sport);
+    S.props = {};
+    if (S.board.quota?.provider === 'sharpapi') $('#quota').textContent = 'Odds: SharpAPI (free)'; else if (S.board.quota?.remaining) $('#quota').textContent = `Odds API: ${S.board.quota.remaining} left`;
+    renderBoard();
+  } catch (e) { main.innerHTML = ''; main.append(el('div', { class: 'err' }, 'Error: ' + e.message)); }
+}
+
+function renderBoard() {
+  const main = $('#main'); main.innerHTML = '';
+  const b = S.board, min = Number($('#minIdx').value) || 0;
+  main.append(el('div', { class: 'legend' }, 'Edge Index 0–100 · 50 = no edge vs FanDuel · 65+ LEAN · 75+ STRONG. Blends last-10 / season hit rate at today\'s number, projection from recent form, opponent matchup, injuries, rest, weather, and FanDuel price vs market consensus. Shrunk toward the market — treat it as a filter, then confirm with CLV in the Tracker.'));
+  const top = [];
+  for (const g of b.games) for (const m of g.markets || []) if (m.index >= 65) top.push({ g, m });
+  top.sort((a, c) => c.m.index - a.m.index);
+  if (top.length) {
+    const strip = el('div', { class: 'strip' });
+    top.slice(0, 12).forEach(({ g, m }) => strip.append(el('div', { class: 'chip', onclick: () => document.getElementById('g' + g.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) },
+      el('b', {}, `${m.index} `), `${m.side.replace(/^Home/, g.home.split(' ').pop()).replace(/^Away/, g.away.split(' ').pop())} ${am(m.price)}`, el('small', {}, `${g.away} @ ${g.home} · EV ${sg(m.ev)}`))));
+    main.append(strip);
+  }
+  const grid = el('div', { class: 'grid' });
+  b.games.forEach((g) => grid.append(gameCard(g, min)));
+  if (!b.games.length) grid.append(el('div', { class: 'loading' }, 'NO UPCOMING GAMES ON FANDUEL'));
+  main.append(grid);
+}
+
+function gameCard(g, min) {
+  const t = new Date(g.commence);
+  const tags = el('div', { class: 'tags' });
+  if (g.espn?.awayRec) tags.append(el('span', { class: 'tag' }, `${g.away.split(' ').pop()} ${g.espn.awayRec}`));
+  if (g.espn?.homeRec) tags.append(el('span', { class: 'tag' }, `${g.home.split(' ').pop()} ${g.espn.homeRec}`));
+  if (g.weather) tags.append(el('span', { class: 'tag ' + (g.weatherSev >= 0.4 ? 'bad' : g.weatherSev > 0 ? 'warn' : '') }, `${Math.round(g.weather.temp)}°F · wind ${Math.round(g.weather.wind)} mph · rain ${g.weather.precipProb ?? 0}%`));
+  else if (g.espn?.venue?.indoor) tags.append(el('span', { class: 'tag' }, 'Indoor'));
+  const injN = (g.injuries?.home?.length || 0) + (g.injuries?.away?.length || 0);
+  if (injN) tags.append(el('span', { class: 'tag warn' }, `${injN} on injury report`));
+  if (g.news?.length) tags.append(el('span', { class: 'tag good' }, `${g.news.length} news`));
+  if (g.espn?.neutral) tags.append(el('span', { class: 'tag' }, 'Neutral site'));
+
+  const card = el('div', { class: 'card', id: 'g' + g.id },
+    el('div', { class: 'ch' }, el('div', {}, el('h3', {}, `${g.away} @ ${g.home}`), el('div', { class: 'meta' }, t.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })), tags),
+      g.best ? el('div', { style: 'text-align:right' }, el('div', { class: 'tier ' + g.best.tier, style: 'font-size:28px' }, String(g.best.index)), el('div', { class: 'meta' }, 'top index')) : null));
+  if (g.skip) { card.append(el('div', { class: 'foot' }, g.skip)); return card; }
+
+  const tb = el('tbody');
+  (g.markets || []).filter((m) => m.index >= min).forEach((m) => {
+    tb.append(el('tr', {},
+      el('td', {}, el('b', {}, m.side.replace(/^Home/, g.home.split(' ').pop()).replace(/^Away/, g.away.split(' ').pop())), el('div', { class: 'hist' }, m.hist != null ? `L10 hit @ #: ${pc(m.hist, 0)}` : '')),
+      el('td', { class: 'num' }, am(m.price)),
+      el('td', { class: 'num' }, pc(m.pModel)),
+      el('td', { class: 'num' }, pc(m.pFair)),
+      el('td', { class: 'num ' + cls(m.ev) }, sg(m.ev)),
+      idxCell(m.index, m.tier),
+      el('td', {}, el('button', { class: 'btn sm gold', onclick: () => logPicks([gamePick(g, m)]) }, 'Bet'), ' ', el('button', { class: 'btn sm', onclick: () => logPicks([gamePick(g, m)], 'Tracked') }, 'Track'))));
+  });
+  card.append(el('table', {}, el('thead', {}, el('tr', {}, ['Side', 'FD', 'Model', 'FD fair', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), tb));
+
+  const foot = el('div', { class: 'foot' });
+  (g.factors || []).forEach((f) => foot.append(el('div', {}, el('b', { style: 'color:var(--txt)' }, f.k + ': '), f.v)));
+  const inj = [...(g.injuries?.away || []).map((i) => ({ ...i, t: g.away })), ...(g.injuries?.home || []).map((i) => ({ ...i, t: g.home }))];
+  if (inj.length) foot.append(el('details', {}, el('summary', {}, `Injury report (${inj.length})`), ...inj.map((i) => el('div', {}, `${i.t.split(' ').pop()} · ${i.name} ${i.pos ? '(' + i.pos + ')' : ''} — ${i.status}${i.note ? ': ' + i.note : ''}`))));
+  (g.news || []).forEach((n) => foot.append(el('div', {}, '📰 ', n.link ? el('a', { href: n.link, target: '_blank', rel: 'noopener' }, n.headline) : n.headline)));
+  card.append(foot);
+
+  if (S.board.hasProps && g.espn) {
+    const box = el('div', { class: 'props' });
+    const btn = el('button', { class: 'btn gold', onclick: () => loadProps(g, box, btn) }, 'Load FanDuel props + index');
+    box.append(el('div', { class: 'toolbar' }, btn));
+    card.append(box);
+  }
+  return card;
+}
+
+async function loadProps(g, box, btn) {
+  btn.disabled = true; btn.textContent = 'Scoring props…';
+  try {
+    const q = new URLSearchParams({ sport: S.sport, event: g.id, home: g.espn.homeId, away: g.espn.awayId, wx: g.weatherSev || 0 });
+    const r = await api('props?' + q);
+    if (r.quota?.remaining && r.quota.provider !== 'sharpapi') $('#quota').textContent = `Odds API: ${r.quota.remaining} left`;
+    S.props[g.id] = r.props;
+    renderProps(g, box, r);
+  } catch (e) { btn.disabled = false; btn.textContent = 'Retry props'; box.append(el('div', { class: 'err' }, e.message)); }
+}
+
+function renderProps(g, box, r) {
+  box.innerHTML = '';
+  if (!r.props.length) { box.append(el('div', { class: 'foot' }, r.note || 'No props')); return; }
+  const markets = [...new Set(r.props.map((p) => p.label))];
+  const sel = el('select', {}, el('option', { value: '' }, 'All markets'), ...markets.map((m) => el('option', { value: m }, m)));
+  const minI = el('input', { type: 'number', value: '60', style: 'width:60px' });
+  const body = el('tbody');
+  const draw = () => {
+    body.innerHTML = '';
+    const mi = Number(minI.value) || 0;
+    r.props.filter((p) => p.best && p.best.index >= mi && (!sel.value || p.label === sel.value)).forEach((p) => {
+      const b = p.best;
+      const det = el('details', {}, el('summary', {}, 'why'),
+        el('div', { class: 'hist' }, `Over hits — L5 ${p.stats.L5} · L10 ${p.stats.L10} · Season ${p.stats.season} · vs Opp ${p.stats.vsOpp}`),
+        el('div', { class: 'hist' }, `Avg L10 ${p.stats.avgL10} · Season ${p.stats.avgSeason} · Proj ${p.stats.proj} ± ${p.stats.sd} · Last 10: ${p.stats.lastGames.join(', ')}`),
+        ...(p.factors || []).map((f) => el('div', { class: 'hist' }, `${f.k}: ${f.v} (${sg(f.d)})`)),
+        p.injury ? el('div', { class: 'hist', style: 'color:var(--amber)' }, p.injury) : null,
+        ...(p.news || []).map((n) => el('div', { class: 'hist' }, '📰 ', n.link ? el('a', { href: n.link, target: '_blank', rel: 'noopener', style: 'color:var(--gold)' }, n.headline) : n.headline)));
+      body.append(el('tr', {},
+        el('td', {}, el('b', {}, p.player), p.injury ? el('span', { class: 'tag warn', style: 'margin-left:6px' }, p.injury.split(':')[0]) : null, el('div', { class: 'hist' }, `${p.label}`), det),
+        el('td', {}, `${b.side} ${b.side === 'Yes' ? '' : p.line}`),
+        el('td', { class: 'num' }, am(b.price)),
+        el('td', { class: 'num' }, pc(b.pModel)),
+        el('td', { class: 'num' }, pc(b.pFair)),
+        el('td', { class: 'num ' + cls(b.ev) }, sg(b.ev)),
+        idxCell(b.index, b.tier),
+        el('td', {}, el('button', { class: 'btn sm gold', onclick: () => logPicks([propPick(g, p)]) }, 'Bet'), ' ', el('button', { class: 'btn sm', onclick: () => logPicks([propPick(g, p)], 'Tracked') }, 'Track'))));
+    });
+    if (!body.children.length) body.append(el('tr', {}, el('td', { colspan: 8, class: 'hist' }, 'Nothing above that index')));
+  };
+  sel.onchange = draw; minI.oninput = draw;
+  const skipped = r.props.filter((p) => p.skip).length;
+  box.append(el('div', { class: 'toolbar' }, sel, el('span', { class: 'meta' }, 'Min'), minI,
+    el('button', { class: 'btn sm', onclick: () => { const list = r.props.filter((p) => p.best && p.best.index >= 65).map((p) => propPick(g, p)); list.length ? logPicks(list, 'Tracked') : toast('Nothing ≥ 65'); } }, 'Track all ≥65'),
+    skipped ? el('span', { class: 'meta' }, `${skipped} skipped (no history / out / unmatched)`) : null));
+  box.append(el('table', {}, el('thead', {}, el('tr', {}, ['Player', 'Pick', 'FD', 'Model', 'FD fair', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), body));
+  draw();
+}
+
+/* ---------- tracker ---------- */
+async function loadTracker() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading">LOADING PICK DATABASE…</div>';
+  try {
+    const d = await api('picks');
+    main.innerHTML = '';
+    const o = d.overall;
+    const k = (v, l) => el('div', { class: 'kpi' }, el('b', {}, v ?? '—'), el('span', {}, l));
+    main.append(el('div', { class: 'kpis' },
+      k(d.total, 'Your picks logged'), k(d.pending, 'Pending'), k(o.n ? `${o.wins}-${o.losses}` : '—', 'Record'),
+      k(o.winPct != null ? o.winPct + '%' : '—', `Win % (model said ${o.expWinPct ?? '—'}%)`), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
+      k(o.avgClv != null ? (o.avgClv > 0 ? '+' : '') + o.avgClv + '%' : '—', 'Avg CLV'), k(o.beatClose != null ? o.beatClose + '%' : '—', 'Beat the close')));
+    main.append(el('div', { class: 'section' }, 'Does the index work? — calibration'));
+    main.append(el('div', { class: 'legend' }, 'If the index is real, higher buckets should show higher win % and positive CLV. Give it 200+ graded picks before trusting a bucket; CLV stabilizes much faster than win %.'));
+    const row = (name, s) => el('tr', {}, el('td', {}, name), el('td', { class: 'num' }, s.n), el('td', { class: 'num' }, s.n ? `${s.wins}-${s.losses}` : '—'), el('td', { class: 'num' }, s.winPct != null ? s.winPct + '%' : '—'), el('td', { class: 'num' }, s.expWinPct != null ? s.expWinPct + '%' : '—'), el('td', { class: 'num ' + cls(s.roi) }, s.roi != null ? s.roi + '%' : '—'), el('td', { class: 'num ' + cls(s.avgClv) }, s.avgClv != null ? s.avgClv + '%' : '—'));
+    const head = el('thead', {}, el('tr', {}, ['Group', 'N', 'W-L', 'Win %', 'Model %', 'ROI', 'Avg CLV'].map((h) => el('th', {}, h))));
+    main.append(el('div', { class: 'card' }, el('table', {}, head, el('tbody', {},
+      ...d.calibration.map((c) => row('Index ' + c.range, c)), row('Bets only', d.byType.Bet), row('Tracked only', d.byType.Tracked), row('Recommendations', d.byType.Rec), row('Game lines', d.byKind.Game), row('Props', d.byKind.Prop)))));
+    main.append(el('div', { class: 'section' }, 'Recent picks'));
+    const tb = el('tbody');
+    d.recent.forEach((p) => tb.append(el('tr', {},
+      el('td', {}, new Date(p.Commence).toLocaleDateString()), el('td', {}, (p.Sport || '').toUpperCase()), el('td', {}, el('b', {}, p.Pick || ''), el('div', { class: 'hist' }, p.Type)),
+      el('td', { class: 'num' }, am(p['Odds Taken'])), el('td', { class: 'num' }, p.Index ?? ''), el('td', { class: 'num' }, am(p['Closing Odds'])),
+      el('td', { class: 'num ' + cls(p['CLV %']) }, p['CLV %'] != null ? p['CLV %'] + '%' : '—'),
+      el('td', { class: p.Result === 'Win' ? 'pos' : p.Result === 'Loss' ? 'neg' : '' }, p.Result || ''), el('td', { class: 'num' }, p.Actual ?? ''), el('td', { class: 'num ' + cls(p.Profit) }, p.Profit != null ? p.Profit : ''))));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Date', 'Sport', 'Pick', 'Odds', 'Idx', 'Close', 'CLV', 'Result', 'Actual', 'P/L'].map((h) => el('th', {}, h)))), tb)));
+  } catch (e) { main.innerHTML = ''; main.append(el('div', { class: 'err' }, 'Tracker error: ' + e.message + ' — check AIRTABLE_TOKEN / AIRTABLE_BASE_ID in Netlify env.')); }
+}
+
+/* ---------- shell ---------- */
+function drawNav() {
+  const n = $('#sports'); n.innerHTML = '';
+  SPORTS.forEach(([k, l]) => n.append(el('button', { class: S.sport === k ? 'on' : '', onclick: () => { S.sport = k; store.set('edge.sport', k); drawNav(); setView('board'); } }, l)));
+}
+function setView(v) {
+  S.view = v;
+  $('#tabBoard').className = v === 'board' ? 'on' : ''; $('#tabRecs').className = v === 'recs' ? 'on' : ''; $('#tabTrack').className = v === 'track' ? 'on' : '';
+  v === 'board' ? loadBoard() : v === 'recs' ? loadRecs() : loadTracker();
+}
+$('#tabRecs').onclick = () => setView('recs');
+
+/* ---------- recommendations ---------- */
+const recStat = (s) => s && s.n ? `${s.wins}-${s.losses}${s.pushes ? '-' + s.pushes : ''}` : '—';
+const fmtU = (u) => u == null ? '—' : (u > 0 ? '+' : '') + u.toFixed(2) + 'u';
+async function takeRec(r, btn) {
+  const price = prompt(`Odds you got on FanDuel for:\n${r.Pick}\n(rec was ${am(r['Odds Taken'])})`, r['Odds Taken']);
+  if (price === null) return;
+  btn.disabled = true;
+  try { await api('take', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, stake: unit(), price: Number(price) }) }); toast('Logged as your bet'); btn.textContent = 'Taken ✓'; }
+  catch (e) { btn.disabled = false; toast('Failed: ' + e.message); }
+}
+async function generateRecs(btn) {
+  btn.disabled = true; btn.textContent = 'Scanning ' + S.sport.toUpperCase() + '…';
+  try {
+    const r = await api('recommend?sport=' + S.sport, { method: 'POST' });
+    toast(`${r.created} new rec${r.created === 1 ? '' : 's'} logged`); loadRecs();
+  } catch (e) { btn.disabled = false; btn.textContent = 'Generate now'; toast('Failed: ' + e.message); }
+}
+async function loadRecs() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading">LOADING RECOMMENDATIONS…</div>';
+  try {
+    const d = await api('picks'); const R = d.recs; const o = R.overall;
+    main.innerHTML = '';
+    const k = (v, l) => el('div', { class: 'kpi' }, el('b', {}, v ?? '—'), el('span', {}, l));
+    main.append(el('div', { class: 'legend' }, `Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: index ≥ 65 and EV ≥ +1%, odds between −250 and +250, max 4 props per game, one per player. 1 unit flat.`));
+    main.append(el('div', { class: 'kpis' },
+      k(recStat(o), 'Rec record'), k(o.winPct != null ? o.winPct + '%' : '—', `Hit rate (model ${o.expWinPct ?? '—'}%)`), k(fmtU(o.units), 'Units'), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
+      k(o.avgClv != null ? (o.avgClv > 0 ? '+' : '') + o.avgClv + '%' : '—', 'Avg CLV'), k(o.beatClose != null ? o.beatClose + '%' : '—', 'Beat close'),
+      k(recStat(R.last7) + ' · ' + fmtU(R.last7.units), 'Last 7 days'), k(R.streak.length ? R.streak.join('') : '—', 'Last 20 (newest first)')));
+
+    const bar = el('div', { class: 'toolbar', style: 'padding:0 0 10px' }, el('button', { class: 'btn gold', onclick: (e) => generateRecs(e.currentTarget) }, 'Generate now'), el('span', { class: 'meta' }, `for ${S.sport.toUpperCase()} · ${R.pending.length} pending · ${R.total} total recs`));
+    main.append(el('div', { class: 'section' }, 'Open recommendations'), bar);
+    const pt = el('tbody');
+    R.pending.forEach((r) => {
+      const btn = el('button', { class: 'btn sm ' + (r.Taken ? '' : 'gold') }, r.Taken ? 'Taken ✓' : 'I took it');
+      if (r.Taken) btn.disabled = true; else btn.onclick = () => takeRec(r, btn);
+      pt.append(el('tr', {},
+        el('td', {}, new Date(r.Commence).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })),
+        el('td', {}, (r.Sport || '').toUpperCase()),
+        el('td', {}, el('b', {}, r.Pick), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
+        el('td', { class: 'num' }, am(r['Odds Taken'])), el('td', { class: 'num' }, r['Closing Odds'] != null ? am(r['Closing Odds']) : '—'),
+        el('td', { class: 'num' }, r['Model Prob %'] != null ? r['Model Prob %'].toFixed(1) + '%' : '—'),
+        el('td', { class: 'num pos' }, r['EV %'] != null ? '+' + r['EV %'].toFixed(1) + '%' : '—'),
+        idxCell(r.Index, r.Tier), el('td', {}, btn)));
+    });
+    if (!R.pending.length) pt.append(el('tr', {}, el('td', { colspan: 9, class: 'hist' }, 'No open recs — nothing currently clears the rule, or the next scan hasn\'t run. Hit Generate now.')));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Start', 'Sport', 'Pick', 'Rec odds', 'Close', 'Model', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), pt)));
+
+    main.append(el('div', { class: 'section' }, 'How the recs are doing'));
+    const row = (name, s) => el('tr', {}, el('td', {}, name), el('td', { class: 'num' }, s.n), el('td', { class: 'num' }, recStat(s)), el('td', { class: 'num' }, s.winPct != null ? s.winPct + '%' : '—'), el('td', { class: 'num' }, s.expWinPct != null ? s.expWinPct + '%' : '—'), el('td', { class: 'num ' + cls(s.units) }, fmtU(s.units)), el('td', { class: 'num ' + cls(s.roi) }, s.roi != null ? s.roi + '%' : '—'), el('td', { class: 'num ' + cls(s.avgClv) }, s.avgClv != null ? s.avgClv + '%' : '—'));
+    const head = () => el('thead', {}, el('tr', {}, ['Split', 'N', 'W-L', 'Hit %', 'Model %', 'Units', 'ROI', 'CLV'].map((h) => el('th', {}, h))));
+    const groupRows = (title, g) => Object.entries(g).sort((a, b) => b[1].n - a[1].n).map(([kk, s]) => row(`${title}: ${kk}`, s));
+    main.append(el('div', { class: 'card' }, el('table', {}, head(), el('tbody', {},
+      row('All recs', o), row('Last 7 days', R.last7), row('Last 30 days', R.last30),
+      row('You took', R.taken), row('You passed', R.notTaken),
+      ...groupRows('Tier', R.byTier), ...groupRows('Type', R.byKind), ...groupRows('Sport', R.bySport), ...groupRows('Market', R.byMarket)))));
+
+    if (R.daily.length) {
+      main.append(el('div', { class: 'section' }, 'By day'));
+      main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Day', 'W-L', 'Hit %', 'Units', 'CLV'].map((h) => el('th', {}, h)))),
+        el('tbody', {}, ...R.daily.map((dd) => el('tr', {}, el('td', {}, dd.day), el('td', { class: 'num' }, recStat(dd)), el('td', { class: 'num' }, dd.winPct != null ? dd.winPct + '%' : '—'), el('td', { class: 'num ' + cls(dd.units) }, fmtU(dd.units)), el('td', { class: 'num ' + cls(dd.avgClv) }, dd.avgClv != null ? dd.avgClv + '%' : '—')))))));
+    }
+
+    main.append(el('div', { class: 'section' }, 'Graded recommendations'));
+    const gt = el('tbody');
+    R.recent.forEach((r) => gt.append(el('tr', {},
+      el('td', {}, new Date(r.Commence).toLocaleDateString()), el('td', {}, (r.Sport || '').toUpperCase()),
+      el('td', {}, el('b', {}, r.Pick), r.Taken ? el('span', { class: 'tag good', style: 'margin-left:6px' }, 'TAKEN') : null),
+      el('td', { class: 'num' }, am(r['Odds Taken'])), el('td', { class: 'num' }, r.Index), el('td', { class: 'num ' + cls(r['CLV %']) }, r['CLV %'] != null ? r['CLV %'] + '%' : '—'),
+      el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, el('b', {}, r.Result)), el('td', { class: 'num' }, r.Actual ?? ''),
+      el('td', { class: 'num ' + cls(r.Profit) }, r.Profit != null ? fmtU(r.Profit / (r.Stake || 1)) : ''))));
+    if (!R.recent.length) gt.append(el('tr', {}, el('td', { colspan: 9, class: 'hist' }, 'No graded recs yet — results land about 3 hours after each game.')));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Date', 'Sport', 'Pick', 'Odds', 'Idx', 'CLV', 'Result', 'Actual', 'P/L'].map((h) => el('th', {}, h)))), gt)));
+  } catch (e) { main.innerHTML = ''; main.append(el('div', { class: 'err' }, 'Recs error: ' + e.message)); }
+}
+$('#tabBoard').onclick = () => setView('board');
+$('#tabTrack').onclick = () => setView('track');
+$('#refresh').onclick = () => setView(S.view);
+$('#minIdx').oninput = () => S.board && S.view === 'board' && renderBoard();
+$('#unit').value = store.get('edge.unit', '25');
+$('#unit').oninput = () => store.set('edge.unit', $('#unit').value);
+drawNav(); setView('board');
+</script>
+</body>
+</html>

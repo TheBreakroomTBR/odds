@@ -1,0 +1,21 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["lib/**"]
+
+[functions.closer]
+  schedule = "*/10 * * * *"
+
+[functions.grader]
+  schedule = "15 * * * *"
+
+[functions.recommender]
+  schedule = "*/10 16 * * *"   # 11:00-11:50 AM ET, one sport per run (UTC cron; use 15 during daylight time)
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200

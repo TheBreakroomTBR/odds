@@ -1,0 +1,11 @@
+{
+  "name": "edge-index",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FanDuel-based betting board with a 0-100 Edge Index (history, matchup, injuries, weather, news) and an Airtable pick database with CLV + auto-grading",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "check": "for f in lib/*.js netlify/functions/*.js; do node --check $f || exit 1; done && echo OK",
+    "test": "node test/scoring.test.js && node test/recs.test.js && node test/sharpapi.test.js"
+  }
+}
