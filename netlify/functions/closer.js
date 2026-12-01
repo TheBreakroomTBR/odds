@@ -5,10 +5,13 @@ const odds = require('../../lib/odds');
 const { SPORTS } = require('../../lib/sports');
 const { amToDec, amToProb, devig2, json } = require('../../lib/util');
 
+const { checkScratches } = require('../../lib/scratch');
 const MK = { ML: 'h2h', Spread: 'spreads', Total: 'totals' };
 
 exports.handler = async () => {
   try {
+    const scratch = await checkScratches().catch((e) => ({ error: e.message }));
+    if (scratch.voided) console.log('scratches', JSON.stringify(scratch.log));
     const now = Date.now();
     const recs = (await at.list(`AND({Result}='Pending', {Closing Odds}=BLANK())`, 500))
       .map((r) => ({ id: r.id, ...r.fields }))

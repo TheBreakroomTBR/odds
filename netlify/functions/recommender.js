@@ -5,6 +5,7 @@
 const { run } = require('../../lib/recs');
 const { json } = require('../../lib/util');
 const { lockDouble } = require('../../lib/daily');
+const { checkScratches } = require('../../lib/scratch');
 
 const ORDER = ['nba', 'nfl', 'nhl', 'ncaab', 'ncaaf'];
 
@@ -16,6 +17,7 @@ exports.handler = async () => {
     const sport = slot < ORDER.length ? ORDER[slot] : (now.getUTCDay() === 0 ? 'nfl' : 'nba');
     const r = await run({ sports: rotate ? [sport] : undefined, deadlineMs: 24000 });
     // last slot of the morning burst: every sport has been scanned → lock today's Daily Double
+    if (!rotate || slot >= ORDER.length) r.scratch = await checkScratches().catch((e) => ({ error: e.message }));
     if (!rotate || slot >= ORDER.length) r.double = await lockDouble().catch((e) => ({ error: e.message }));
     console.log('recommender', JSON.stringify({ slot, sport: rotate ? sport : 'all', created: r.created, propScans: r.propScans, log: r.log }));
     return json(200, r);
