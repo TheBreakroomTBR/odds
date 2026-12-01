@@ -412,7 +412,7 @@ async function loadRecs() {
     main.append(el('div', { class: 'card' }, el('table', {}, head(), el('tbody', {},
       row('All recs', o), row('Last 7 days', R.last7), row('Last 30 days', R.last30),
       row('You took', R.taken), row('You passed', R.notTaken),
-      ...groupRows('Tier', R.byTier), ...groupRows('Type', R.byKind), ...groupRows('Sport', R.bySport), ...groupRows('Market', R.byMarket)))));
+      ...groupRows('Model', R.byModel || {}), ...groupRows('Tier', R.byTier), ...groupRows('Type', R.byKind), ...groupRows('Sport', R.bySport), ...groupRows('Market', R.byMarket)))));
 
     if (R.daily.length) {
       main.append(el('div', { class: 'section' }, 'By day'));
