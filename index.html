@@ -115,6 +115,7 @@ async function logPicks(list, type = 'Bet') {
     toast(`Logged ${r.created} ${type === 'Bet' ? 'bet' : 'tracked pick'}${r.created > 1 ? 's' : ''}`);
   } catch (e) { toast('Log failed: ' + e.message); }
 }
+const matchupOf = (g, side) => (side === 'home' ? { team: g.home, opponent: g.away, homeAway: 'vs' } : { team: g.away, opponent: g.home, homeAway: '@' });
 function gamePick(g, m) {
   const sideKey = /^Home/.test(m.side) ? 'home' : /^Away/.test(m.side) ? 'away' : /^Over/.test(m.side) ? 'over' : 'under';
   let line = null;
@@ -122,11 +123,11 @@ function gamePick(g, m) {
   if (m.market === 'Total') line = g.odds.total.point;
   const team = sideKey === 'home' ? g.home : sideKey === 'away' ? g.away : '';
   const sel = m.market === 'Total' ? m.side : m.side.replace(/^Home|^Away/, team);
-  return { pick: `${sel} (${g.away} @ ${g.home})`, sport: S.sport, kind: 'Game', event: `${g.away} @ ${g.home}`, commence: g.commence, market: m.market, selection: m.market === 'Total' ? m.side : sideKey, sideKey, line, price: m.price, index: m.index, tier: m.tier, pModel: m.pModel, pFair: m.pFair, edge: m.edge, ev: m.ev, factors: g.factors, oddsEventId: g.id, espnEventId: g.espn?.id };
+  return { pick: `${sel} (${g.away} @ ${g.home})`, sport: S.sport, kind: 'Game', event: `${g.away} @ ${g.home}`, commence: g.commence, market: m.market, selection: m.market === 'Total' ? m.side : sideKey, sideKey, line, price: m.price, index: m.index, tier: m.tier, pModel: m.pModel, pFair: m.pFair, edge: m.edge, ev: m.ev, factors: g.factors, oddsEventId: g.id, espnEventId: g.espn?.id, ...matchupOf(g, sideKey === 'home' ? 'home' : 'away') };
 }
 function propPick(g, p) {
   const b = p.best;
-  return { pick: `${p.player} ${b.side} ${b.side === 'Yes' ? '' : p.line + ' '}${p.label}`.replace(/\s+/g, ' '), sport: S.sport, kind: 'Prop', event: `${g.away} @ ${g.home}`, commence: g.commence, market: p.label, selection: b.side, sideKey: b.side.toLowerCase(), player: p.player, line: p.line, price: b.price, index: b.index, tier: b.tier, pModel: b.pModel, pFair: b.pFair, edge: b.edge, ev: b.ev, factors: [...(p.projection ? [{ k: 'Our line', v: `${p.projection.ourLine ?? '—'} (proj ${p.projection.proj}) vs FanDuel ${p.line}` }] : []), ...(p.factors || []), { k: 'History', v: `L5 ${p.stats.L5} L10 ${p.stats.L10} Szn ${p.stats.season} vsOpp ${p.stats.vsOpp} (over)` }], oddsEventId: g.id, espnEventId: g.espn?.id, athleteId: p.athleteId, statKey: p.market };
+  return { pick: `${p.player} ${b.side} ${b.side === 'Yes' ? '' : p.line + ' '}${p.label}`.replace(/\s+/g, ' '), sport: S.sport, kind: 'Prop', event: `${g.away} @ ${g.home}`, commence: g.commence, market: p.label, selection: b.side, sideKey: b.side.toLowerCase(), player: p.player, line: p.line, price: b.price, index: b.index, tier: b.tier, pModel: b.pModel, pFair: b.pFair, edge: b.edge, ev: b.ev, factors: [...(p.projection ? [{ k: 'Our line', v: `${p.projection.ourLine ?? '—'} (proj ${p.projection.proj}) vs FanDuel ${p.line}` }] : []), ...(p.factors || []), { k: 'History', v: `L5 ${p.stats.L5} L10 ${p.stats.L10} Szn ${p.stats.season} vsOpp ${p.stats.vsOpp} (over)` }], oddsEventId: g.id, espnEventId: g.espn?.id, athleteId: p.athleteId, statKey: p.market, ...matchupOf(g, String(p.teamId) === String(g.espn?.homeId) ? 'home' : 'away') };
 }
 
 /* ---------- board ---------- */
@@ -250,7 +251,9 @@ function renderProps(g, box, r) {
         p.injury ? el('div', { class: 'hist', style: 'color:var(--amber)' }, p.injury) : null,
         ...(p.news || []).map((n) => el('div', { class: 'hist' }, '📰 ', n.link ? el('a', { href: n.link, target: '_blank', rel: 'noopener', style: 'color:var(--gold)' }, n.headline) : n.headline)));
       body.append(el('tr', {},
-        el('td', {}, el('b', {}, p.player), p.injury ? el('span', { class: 'tag warn', style: 'margin-left:6px' }, p.injury.split(':')[0]) : null, el('div', { class: 'hist' }, `${p.label}`), det),
+        el('td', {}, el('b', {}, p.player), p.injury ? el('span', { class: 'tag warn', style: 'margin-left:6px' }, p.injury.split(':')[0]) : null,
+          el('div', { class: 'hist', style: 'color:var(--txt)' }, (() => { const m = matchupOf(g, String(p.teamId) === String(g.espn?.homeId) ? 'home' : 'away'); return `${m.team} ${m.homeAway} ${m.opponent}`; })()),
+          el('div', { class: 'hist' }, `${p.label}`), det),
         el('td', { class: 'num' }, b.side === 'Yes' ? '—' : String(p.line)),
         el('td', { class: 'num' }, el('b', { class: pj.diff > 0 ? 'pos' : pj.diff < 0 ? 'neg' : '' }, pj.ourLine != null ? String(pj.ourLine) : (pj.proj != null ? 'proj ' + pj.proj : '—')), pj.diff ? el('div', { class: 'hist' }, `${pj.diff > 0 ? '+' : ''}${pj.diff}`) : null),
         el('td', {}, `${b.side} ${b.side === 'Yes' ? '' : p.line}`),
@@ -360,10 +363,10 @@ async function loadToday() {
     ddBox.append(el('div', { class: 'meta' }, `DAILY DOUBLE · ${d.day} · record ${recStat(rec)} · ${fmtU(rec.units)}`));
     if (dd) {
       ddBox.append(el('h2', {}, `${am(dd['Odds Taken'])} · ${dd['Model Prob %']}% model hit`), el('div', { class: 'meta' }, `Locked · EV ${dd['EV %'] > 0 ? '+' : ''}${dd['EV %']}% · ${dd.Result}${dd.Profit != null ? ' · ' + fmtU(dd.Profit) : ''}`));
-      (dd.legs || []).forEach((l) => ddBox.append(el('div', { class: 'leg' }, el('b', {}, l.Pick), ` ${am(l['Odds Taken'])} · idx ${l.Index} · ${(l.Sport || '').toUpperCase()} · ${new Date(l.Commence).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`, l.Result !== 'Pending' ? el('span', { class: 'tag ' + (l.Result === 'Win' ? 'good' : l.Result === 'Loss' ? 'bad' : ''), style: 'margin-left:8px' }, l.Result) : null)));
+      (dd.legs || []).forEach((l) => ddBox.append(el('div', { class: 'leg' }, el('b', {}, l.Pick), el('span', { class: 'hist', style: 'margin-left:6px' }, vsLine(l)), ` ${am(l['Odds Taken'])} · idx ${l.Index} · ${(l.Sport || '').toUpperCase()} · ${new Date(l.Commence).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`, l.Result !== 'Pending' ? el('span', { class: 'tag ' + (l.Result === 'Win' ? 'good' : l.Result === 'Loss' ? 'bad' : ''), style: 'margin-left:8px' }, l.Result) : null)));
     } else if (pv) {
       ddBox.append(el('h2', {}, `${am(pv.american)} · ${pv.p}% model hit`), el('div', { class: 'meta' }, `Preview (locks after the morning scan) · EV ${pv.ev > 0 ? '+' : ''}${pv.ev}%`));
-      pv.legs.forEach((l) => ddBox.append(el('div', { class: 'leg' }, el('b', {}, l.Pick), ` ${am(l['Odds Taken'])} · idx ${l.Index} · ${(l.Sport || '').toUpperCase()}`)));
+      pv.legs.forEach((l) => ddBox.append(el('div', { class: 'leg' }, el('b', {}, l.Pick), el('span', { class: 'hist', style: 'margin-left:6px' }, vsLine(l)), ` ${am(l['Odds Taken'])} · idx ${l.Index} · ${(l.Sport || '').toUpperCase()}`)));
       ddBox.append(el('div', { class: 'toolbar', style: 'padding:10px 0 0' }, el('button', { class: 'btn gold', onclick: async (e) => { e.currentTarget.disabled = true; await api('today', { method: 'POST' }).catch((x) => toast(x.message)); loadToday(); } }, 'Lock it now')));
     } else {
       ddBox.append(el('h2', {}, 'No double yet'), el('div', { class: 'meta' }, 'Needs 70+ recs today that combine to about +100 (decimal 1.85–2.60). Check after the 11 AM scan or hit Generate now on the Recs tab.'));
@@ -375,7 +378,7 @@ async function loadToday() {
     d.top.slice(0, 20).forEach((r) => {
       tb.append(el('tr', {},
         el('td', {}, el('span', { class: 'tag' }, (r.Sport || '').toUpperCase())),
-        el('td', {}, el('b', {}, r.Pick), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
+        el('td', {}, el('b', {}, r.Pick), el('div', { class: 'hist', style: 'color:var(--txt)' }, vsLine(r)), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
         el('td', {}, new Date(r.Commence).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })),
         el('td', { class: 'num' }, am(r['Odds Taken'])),
         el('td', { class: 'num' }, r['Model Prob %'] != null ? r['Model Prob %'].toFixed(1) + '%' : '—'),
@@ -423,6 +426,7 @@ function unitsChart(tl) {
   </svg><div class="hist" style="display:flex;justify-content:space-between"><span>${tl[0].day}</span><span>cumulative units</span><span>${tl[tl.length - 1].day}</span></div>`;
   return box;
 }
+const vsLine = (r) => r.Team ? `${r.Team} ${r.Opponent || ''}` : (r.Event || '');
 const recStat = (s) => s && s.n ? `${s.wins}-${s.losses}${s.pushes ? '-' + s.pushes : ''}` : '—';
 const fmtU = (u) => u == null ? '—' : (u > 0 ? '+' : '') + u.toFixed(2) + 'u';
 async function generateRecs(btn) {
@@ -453,7 +457,7 @@ async function loadRecs() {
       pt.append(el('tr', {},
         el('td', {}, new Date(r.Commence).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })),
         el('td', {}, (r.Sport || '').toUpperCase()),
-        el('td', {}, el('b', {}, r.Pick), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
+        el('td', {}, el('b', {}, r.Pick), el('div', { class: 'hist', style: 'color:var(--txt)' }, vsLine(r)), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
         el('td', { class: 'num' }, am(r['Odds Taken'])), el('td', { class: 'num' }, r['Closing Odds'] != null ? am(r['Closing Odds']) : '—'),
         el('td', { class: 'num' }, r['Model Prob %'] != null ? r['Model Prob %'].toFixed(1) + '%' : '—'),
         el('td', { class: 'num pos' }, r['EV %'] != null ? '+' + r['EV %'].toFixed(1) + '%' : '—'),
@@ -499,7 +503,7 @@ async function loadRecs() {
     const gt = el('tbody');
     R.recent.forEach((r) => gt.append(el('tr', {},
       el('td', {}, new Date(r.Commence).toLocaleDateString()), el('td', {}, (r.Sport || '').toUpperCase()),
-      el('td', {}, el('b', {}, r.Pick), null),
+      el('td', {}, el('b', {}, r.Pick), el('div', { class: 'hist' }, vsLine(r))),
       el('td', { class: 'num' }, am(r['Odds Taken'])), el('td', { class: 'num' }, r.Index), el('td', { class: 'num ' + cls(r['CLV %']) }, r['CLV %'] != null ? r['CLV %'] + '%' : '—'),
       el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, el('b', {}, r.Result)), el('td', { class: 'num' }, r.Actual ?? ''),
       el('td', { class: 'num ' + cls(r.Profit) }, r.Profit != null ? fmtU(r.Profit / (r.Stake || 1)) : ''))));
