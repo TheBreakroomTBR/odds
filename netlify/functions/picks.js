@@ -36,6 +36,7 @@ exports.handler = async () => {
       byKind: sumGroups(groupBy(recsG, (r) => r.Kind)),
       bySport: sumGroups(groupBy(recsG, (r) => (r.Sport || '').toUpperCase())),
       byMarket: sumGroups(groupBy(recsG, (r) => r.Market)),
+      byModel: sumGroups(groupBy(recsG, (r) => r['Model Version'] || 'v1')),
       streak, daily,
       pending: recs.filter((r) => r.Result === 'Pending').sort((a, b) => new Date(a.Commence) - new Date(b.Commence)),
       recent: recsG.sort((a, b) => new Date(b.Commence) - new Date(a.Commence)).slice(0, 100),

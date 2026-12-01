@@ -1,5 +1,5 @@
 // Scheduled every 10 min: captures FanDuel closing price for pending picks starting within 15 min → CLV.
-// CLV % = (no-vig closing prob × decimal odds taken − 1) × 100. Positive = you beat the close.
+// CLV % = closing implied prob ÷ implied prob you took − 1. Positive = you beat the close.
 const at = require('../../lib/airtable');
 const odds = require('../../lib/odds');
 const { SPORTS } = require('../../lib/sports');
@@ -49,9 +49,10 @@ exports.handler = async () => {
         }
         if (!mine) continue;
         const sameLine = mine.point == null || r.Line == null || Number(mine.point) === Number(r.Line);
-        const pClose = other ? devig2(mine.price, other.price)[0] : amToProb(mine.price) / 1.07;
+        // CLV = how much the price moved your way: implied prob at close vs implied prob you took (same side, vig included).
+        // 0% = line didn't move. +5% = closed 5% shorter than you got it (you beat the close).
         const fields = { 'Closing Odds': mine.price, 'Closing Line': mine.point ?? null };
-        if (sameLine) fields['CLV %'] = +((pClose * amToDec(r['Odds Taken']) - 1) * 100).toFixed(2);
+        if (sameLine) fields['CLV %'] = +((amToProb(mine.price) / amToProb(r['Odds Taken']) - 1) * 100).toFixed(2);
         updates.push({ id: r.id, fields });
       }
     }
