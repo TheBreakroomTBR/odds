@@ -53,12 +53,12 @@ exports.handler = async () => {
       total: recs.length,
     };
 
-    const calibration = BUCKETS.map(([lo, hi]) => ({ range: `${lo}-${hi === 101 ? 100 : hi - 1}`, ...summarize(graded.filter((r) => r.Kind !== 'Parlay' && r.Index >= lo && r.Index < hi)) }));
+    const calibration = BUCKETS.map(([lo, hi]) => ({ range: `${lo}-${hi === 101 ? 100 : hi - 1}`, ...summarize(recsG.filter((r) => r.Index >= lo && r.Index < hi)) }));
     const byType = { Bet: summarize(graded.filter((r) => r.Type === 'Bet')), Tracked: summarize(graded.filter((r) => r.Type === 'Tracked')), Rec: recReport.overall };
-    const byKind = { Game: summarize(graded.filter((r) => r.Kind === 'Game')), Prop: summarize(graded.filter((r) => r.Kind === 'Prop')) };
+    const byKind = { Game: summarize(recsG.filter((r) => r.Kind === 'Game')), Prop: summarize(recsG.filter((r) => r.Kind === 'Prop')) };
     return json(200, {
-      total: mine.length, pending: mine.filter((r) => r.Result === 'Pending').length,
-      overall: summarize(mineG.filter((r) => r.Type === 'Bet')), byType, byKind, calibration,
+      total: recs.length, pending: recs.filter((r) => r.Result === 'Pending').length,
+      overall: recReport.overall, byType, byKind, calibration,
       recs: recReport, recent: mine.slice(0, 150),
     });
   } catch (e) {

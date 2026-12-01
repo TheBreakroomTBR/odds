@@ -24,7 +24,7 @@ exports.handler = async (event) => {
     const bySport = {};
     for (const r of todays) (bySport[r.Sport] ||= []).push(r);
 
-    // Played (75+) track record by sport (all time + last 7 days)
+    // Tracked-rec record by sport (all time + last 7 days)
     const g70 = recs.filter((r) => GRADED.includes(r.Result) && isPlayed(r));
     const weekAgo = Date.now() - 7 * 864e5;
     const sports = [...new Set(g70.map((r) => r.Sport))];
