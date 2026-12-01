@@ -41,6 +41,33 @@ Tiers: **75+ STRONG · 65–74 LEAN · 36–64 PASS · ≤35 FADE**
 - **Bet** = real money (stake = the unit box). **Track** / "Track all ≥65" = paper picks that build calibration data at no cost.
 - The Tracker tab shows win % vs the model's expected %, ROI, and avg CLV, broken out by index bucket. If the 75+ bucket doesn't beat the 55–64 bucket on CLV after about 200 picks, tune the weights in `lib/scoring.js`.
 
+## Our lines (projection engine, model v3)
+For every prop, `lib/project.js` builds our own line and shows it next to FanDuel's:
+- **Baseline**, regressed so streaks don't dominate: this season 45%, last season 20%, last 10 games 25%, last 5 games 10%.
+- **Adjustments**, each a visible multiplier:
+  - minutes trend
+  - **usage**: how the player produced in past games without each teammate who is out today, from on/off game logs
+  - **game script**: FanDuel's implied team total compared with the team's recent scoring
+  - opponent points allowed
+  - home/away split
+  - back-to-back rest
+  - blowout risk (big spreads)
+  - weather (outdoor football)
+- **Distribution:** negative binomial for count stats (shots, threes, low lines), normal otherwise, with about 10% added for uncertainty in the projection itself. That gives P(over) and our fair line.
+- **Win %:** FanDuel's fair price moved toward our projection (at most 50% weight, capped at ±6%), with a 1% lean toward unders.
+- **Game lines:** our spread and total come from recent form, home field, injuries and rest, and are shown against FanDuel's.
+- On the Board, use **Sort: biggest line gap** to see where our line and FanDuel's disagree most.
+
+## Opponent defense by position (D vs Pos)
+- **Source:** ESPN box scores. For every team, the app totals what opposing players at each position produced against them in their last 10 games, then compares that with the league average for the position.
+  - NBA: guards, forwards, centers (points, rebounds, assists, threes)
+  - NHL: forwards and defensemen (goals, assists, points, shots)
+  - NFL: QB, RB, WR, TE (passing, rushing and receiving yards, receptions, TDs)
+- **Storage:** Netlify Blobs (no setup, no Airtable record limits). `defense-refresh` runs 8:00–9:50 AM ET, before the 11 AM recs.
+  - The first build backfills over several runs. Use **D vs Pos → Build now** to start it immediately.
+- **In our line:** the "Opp vs position" adjustment is shrunk by sample size and capped at ±15%. When no table exists yet, it falls back to team points allowed.
+- **Setting:** `DVP_SPORTS` (default `nba,nhl,nfl`).
+
 ## Today page + Daily Double
 - **Today** is the front page. It shows every 70+ rec for today across all sports, ranked by index, plus the 70+ record for each sport.
 - **Daily Double:** after the morning scan, the app picks one bet or a 2–3 leg parlay from today's recs that pays about 2x (decimal 1.85–2.60, roughly +85 to +160), choosing whatever has the highest model win probability.

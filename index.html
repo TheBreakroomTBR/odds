@@ -70,7 +70,7 @@ details summary{cursor:pointer;color:var(--gold);font-size:14px}
 <header>
   <div class="logo">EDGE<span> INDEX</span></div>
   <nav id="sports"></nav>
-  <nav><button id="tabToday" class="on">Today</button><button id="tabBoard">Board</button><button id="tabRecs">Recs</button><button id="tabTrack">Tracker</button></nav>
+  <nav><button id="tabToday" class="on">Today</button><button id="tabBoard">Board</button><button id="tabRecs">Recs</button><button id="tabDef">D vs Pos</button><button id="tabTrack">Tracker</button></nav>
   <div class="right">
     <label>Unit $ <input id="unit" type="number" min="1" style="width:70px"></label>
     <label>Min idx <input id="minIdx" type="number" value="0" style="width:56px"></label>
@@ -126,7 +126,7 @@ function gamePick(g, m) {
 }
 function propPick(g, p) {
   const b = p.best;
-  return { pick: `${p.player} ${b.side} ${b.side === 'Yes' ? '' : p.line + ' '}${p.label}`.replace(/\s+/g, ' '), sport: S.sport, kind: 'Prop', event: `${g.away} @ ${g.home}`, commence: g.commence, market: p.label, selection: b.side, sideKey: b.side.toLowerCase(), player: p.player, line: p.line, price: b.price, index: b.index, tier: b.tier, pModel: b.pModel, pFair: b.pFair, edge: b.edge, ev: b.ev, factors: [...(p.factors || []), { k: 'History', v: `L5 ${p.stats.L5} L10 ${p.stats.L10} Szn ${p.stats.season} vsOpp ${p.stats.vsOpp} (over)` }], oddsEventId: g.id, espnEventId: g.espn?.id, athleteId: p.athleteId, statKey: p.market };
+  return { pick: `${p.player} ${b.side} ${b.side === 'Yes' ? '' : p.line + ' '}${p.label}`.replace(/\s+/g, ' '), sport: S.sport, kind: 'Prop', event: `${g.away} @ ${g.home}`, commence: g.commence, market: p.label, selection: b.side, sideKey: b.side.toLowerCase(), player: p.player, line: p.line, price: b.price, index: b.index, tier: b.tier, pModel: b.pModel, pFair: b.pFair, edge: b.edge, ev: b.ev, factors: [...(p.projection ? [{ k: 'Our line', v: `${p.projection.ourLine ?? '—'} (proj ${p.projection.proj}) vs FanDuel ${p.line}` }] : []), ...(p.factors || []), { k: 'History', v: `L5 ${p.stats.L5} L10 ${p.stats.L10} Szn ${p.stats.season} vsOpp ${p.stats.vsOpp} (over)` }], oddsEventId: g.id, espnEventId: g.espn?.id, athleteId: p.athleteId, statKey: p.market };
 }
 
 /* ---------- board ---------- */
@@ -177,6 +177,16 @@ function gameCard(g, min) {
       g.best ? el('div', { style: 'text-align:right' }, el('div', { class: 'tier ' + g.best.tier, style: 'font-size:28px' }, String(g.best.index)), el('div', { class: 'meta' }, 'top index')) : null));
   if (g.skip) { card.append(el('div', { class: 'foot' }, g.skip)); return card; }
 
+  if (g.proj) {
+    const nick = (x) => x.split(' ').pop();
+    const fdSp = g.odds?.spread ? `${nick(g.home)} ${g.odds.spread.homePoint > 0 ? '+' : ''}${g.odds.spread.homePoint}` : '—';
+    const ourSp = `${nick(g.home)} ${g.proj.ourHomeSpread > 0 ? '+' : ''}${g.proj.ourHomeSpread}`;
+    const spGap = g.odds?.spread ? g.odds.spread.homePoint - g.proj.ourHomeSpread : null;
+    const totGap = g.odds?.total ? g.proj.ourTotal - g.odds.total.point : null;
+    card.append(el('div', { class: 'toolbar', style: 'gap:18px' },
+      el('div', {}, el('div', { class: 'hist' }, 'SPREAD · FanDuel → ours'), el('b', {}, `${fdSp} → ${ourSp}`), spGap ? el('span', { class: 'tag ' + (Math.abs(spGap) >= 2 ? 'good' : ''), style: 'margin-left:6px' }, `${Math.abs(spGap)} pts`) : null),
+      el('div', {}, el('div', { class: 'hist' }, 'TOTAL · FanDuel → ours'), el('b', {}, `${g.odds?.total?.point ?? '—'} → ${g.proj.ourTotal}`), totGap ? el('span', { class: 'tag ' + (Math.abs(totGap) >= 3 ? 'good' : ''), style: 'margin-left:6px' }, `${totGap > 0 ? '+' : ''}${totGap}`) : null)));
+  }
   const tb = el('tbody');
   (g.markets || []).filter((m) => m.index >= min).forEach((m) => {
     tb.append(el('tr', {},
@@ -199,7 +209,7 @@ function gameCard(g, min) {
 
   if (S.board.hasProps && g.espn) {
     const box = el('div', { class: 'props' });
-    const btn = el('button', { class: 'btn gold', onclick: () => loadProps(g, box, btn) }, 'Load FanDuel props + index');
+    const btn = el('button', { class: 'btn gold', onclick: () => loadProps(g, box, btn) }, 'Load props · our lines vs FanDuel');
     box.append(el('div', { class: 'toolbar' }, btn));
     card.append(box);
   }
@@ -209,7 +219,7 @@ function gameCard(g, min) {
 async function loadProps(g, box, btn) {
   btn.disabled = true; btn.textContent = 'Scoring props…';
   try {
-    const q = new URLSearchParams({ sport: S.sport, event: g.id, home: g.espn.homeId, away: g.espn.awayId, wx: g.weatherSev || 0, hn: g.home, an: g.away, t: g.commence });
+    const q = new URLSearchParams({ sport: S.sport, event: g.id, home: g.espn.homeId, away: g.espn.awayId, wx: g.weatherSev || 0, hn: g.home, an: g.away, t: g.commence, tot: g.odds?.total?.point ?? '', hp: g.odds?.spread?.homePoint ?? '' });
     const r = await api('props?' + q);
     if (r.quota?.remaining && r.quota.provider !== 'sharpapi') $('#quota').textContent = `Odds API: ${r.quota.remaining} left`;
     S.props[g.id] = r.props;
@@ -222,37 +232,42 @@ function renderProps(g, box, r) {
   if (!r.props.length) { box.append(el('div', { class: 'foot' }, r.note || 'No props')); return; }
   const markets = [...new Set(r.props.map((p) => p.label))];
   const sel = el('select', {}, el('option', { value: '' }, 'All markets'), ...markets.map((m) => el('option', { value: m }, m)));
-  const minI = el('input', { type: 'number', value: '60', style: 'width:60px' });
+  const minI = el('input', { type: 'number', value: '0', style: 'width:60px' });
+  const sortSel = el('select', {}, el('option', { value: 'idx' }, 'Sort: index'), el('option', { value: 'gap' }, 'Sort: biggest line gap'));
   const body = el('tbody');
   const draw = () => {
     body.innerHTML = '';
     const mi = Number(minI.value) || 0;
-    r.props.filter((p) => p.best && p.best.index >= mi && (!sel.value || p.label === sel.value)).forEach((p) => {
+    const list = r.props.filter((p) => p.best && p.best.index >= mi && (!sel.value || p.label === sel.value));
+    if (sortSel.value === 'gap') list.sort((a, b) => Math.abs((b.projection?.diff || 0) / (b.projection?.sd || 1)) - Math.abs((a.projection?.diff || 0) / (a.projection?.sd || 1)));
+    list.forEach((p) => {
       const b = p.best;
-      const det = el('details', {}, el('summary', {}, 'why'),
-        el('div', { class: 'hist' }, `Over hits — L5 ${p.stats.L5} · L10 ${p.stats.L10} · Season ${p.stats.season} · vs Opp ${p.stats.vsOpp}`),
-        el('div', { class: 'hist' }, `Avg L10 ${p.stats.avgL10} · Season ${p.stats.avgSeason} · Proj ${p.stats.proj} ± ${p.stats.sd} · Last 10: ${p.stats.lastGames.join(', ')}`),
-        ...(p.factors || []).map((f) => el('div', { class: 'hist' }, `${f.k}: ${f.v} (${sg(f.d)})`)),
+      const pj = p.projection || {};
+      const det = el('details', {}, el('summary', {}, 'how we got our line'),
+        ...(pj.parts || []).map((x) => el('div', { class: 'hist' }, `${x.k}${x.m !== 1 ? ' ×' + x.m : ''}: ${x.v}`)),
+        el('div', { class: 'hist' }, `= projection ${pj.proj} ± ${pj.sd} (${pj.dist}) · our line ${pj.ourLine ?? '—'} · P(over ${p.line}) ${pc(pj.pOver)}`),
+        el('div', { class: 'hist' }, `Over hits at ${p.line} — L5 ${p.stats.L5} · L10 ${p.stats.L10} · Season ${p.stats.season} · vs Opp ${p.stats.vsOpp} · Last 10: ${p.stats.lastGames.join(', ')}`),
         p.injury ? el('div', { class: 'hist', style: 'color:var(--amber)' }, p.injury) : null,
         ...(p.news || []).map((n) => el('div', { class: 'hist' }, '📰 ', n.link ? el('a', { href: n.link, target: '_blank', rel: 'noopener', style: 'color:var(--gold)' }, n.headline) : n.headline)));
       body.append(el('tr', {},
         el('td', {}, el('b', {}, p.player), p.injury ? el('span', { class: 'tag warn', style: 'margin-left:6px' }, p.injury.split(':')[0]) : null, el('div', { class: 'hist' }, `${p.label}`), det),
+        el('td', { class: 'num' }, b.side === 'Yes' ? '—' : String(p.line)),
+        el('td', { class: 'num' }, el('b', { class: pj.diff > 0 ? 'pos' : pj.diff < 0 ? 'neg' : '' }, pj.ourLine != null ? String(pj.ourLine) : (pj.proj != null ? 'proj ' + pj.proj : '—')), pj.diff ? el('div', { class: 'hist' }, `${pj.diff > 0 ? '+' : ''}${pj.diff}`) : null),
         el('td', {}, `${b.side} ${b.side === 'Yes' ? '' : p.line}`),
         el('td', { class: 'num' }, am(b.price)),
         el('td', { class: 'num' }, pc(b.pModel)),
-        el('td', { class: 'num' }, pc(b.pFair)),
         el('td', { class: 'num ' + cls(b.ev) }, sg(b.ev)),
         idxCell(b.index, b.tier),
         el('td', {}, el('button', { class: 'btn sm gold', onclick: () => logPicks([propPick(g, p)]) }, 'Bet'), ' ', el('button', { class: 'btn sm', onclick: () => logPicks([propPick(g, p)], 'Tracked') }, 'Track'))));
     });
-    if (!body.children.length) body.append(el('tr', {}, el('td', { colspan: 8, class: 'hist' }, 'Nothing above that index')));
+    if (!body.children.length) body.append(el('tr', {}, el('td', { colspan: 9, class: 'hist' }, 'Nothing above that index')));
   };
-  sel.onchange = draw; minI.oninput = draw;
+  sel.onchange = draw; minI.oninput = draw; sortSel.onchange = draw;
   const skipped = r.props.filter((p) => p.skip).length;
-  box.append(el('div', { class: 'toolbar' }, sel, el('span', { class: 'meta' }, 'Min'), minI,
+  box.append(el('div', { class: 'toolbar' }, sel, sortSel, el('span', { class: 'meta' }, 'Min idx'), minI,
     el('button', { class: 'btn sm', onclick: () => { const list = r.props.filter((p) => p.best && p.best.index >= 65).map((p) => propPick(g, p)); list.length ? logPicks(list, 'Tracked') : toast('Nothing ≥ 65'); } }, 'Track all ≥65'),
     skipped ? el('span', { class: 'meta' }, `${skipped} skipped (no history / out / unmatched)`) : null));
-  box.append(el('table', {}, el('thead', {}, el('tr', {}, ['Player', 'Pick', 'FD', 'Model', 'FD fair', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), body));
+  box.append(el('table', {}, el('thead', {}, el('tr', {}, ['Player', 'FD line', 'Our line', 'Pick', 'Odds', 'Win %', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), body));
   draw();
 }
 
@@ -293,11 +308,45 @@ function drawNav() {
 }
 function setView(v) {
   S.view = v;
-  for (const [id, k] of [['#tabToday', 'today'], ['#tabBoard', 'board'], ['#tabRecs', 'recs'], ['#tabTrack', 'track']]) $(id).className = v === k ? 'on' : '';
+  for (const [id, k] of [['#tabToday', 'today'], ['#tabBoard', 'board'], ['#tabRecs', 'recs'], ['#tabDef', 'def'], ['#tabTrack', 'track']]) $(id).className = v === k ? 'on' : '';
   $('#sports').style.display = v === 'today' ? 'none' : '';
-  v === 'today' ? loadToday() : v === 'board' ? loadBoard() : v === 'recs' ? loadRecs() : loadTracker();
+  v === 'today' ? loadToday() : v === 'board' ? loadBoard() : v === 'recs' ? loadRecs() : v === 'def' ? loadDefense() : loadTracker();
 }
 $('#tabToday').onclick = () => setView('today');
+$('#tabDef').onclick = () => setView('def');
+
+/* ---------- defense vs position ---------- */
+async function loadDefense() {
+  const main = $('#main');
+  main.innerHTML = '<div class="loading">LOADING DEFENSE TABLES…</div>';
+  try {
+    const t = await api('defense?sport=' + S.sport);
+    main.innerHTML = '';
+    const refreshBtn = el('button', { class: 'btn gold', onclick: async (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Parsing box scores…'; try { const r = await api('defense?sport=' + S.sport, { method: 'POST' }); toast(`Parsed ${r.parsed} games · ${r.missing} left`); } catch (x) { toast(x.message); } loadDefense(); } }, t.empty ? 'Build now' : 'Refresh now');
+    if (t.empty) { main.append(el('div', { class: 'legend' }, t.note), refreshBtn); return; }
+    const positions = Object.keys(t.league);
+    const posSel = el('select', {}, ...positions.map((p) => el('option', { value: p }, p)));
+    const statSel = el('select');
+    const fillStats = () => { statSel.innerHTML = ''; Object.keys(t.league[posSel.value] || {}).filter((k) => k !== 'minutes').forEach((k) => statSel.append(el('option', { value: k }, k))); };
+    const tb = el('tbody');
+    const draw = () => {
+      tb.innerHTML = '';
+      const pos = posSel.value, st = statSel.value, lg = t.league[pos]?.[st] || 0;
+      const rows = Object.entries(t.teams).map(([id, x]) => ({ id, games: x.games, v: x.pos[pos]?.[st] ?? null })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
+      rows.forEach((r, i) => {
+        const d = lg ? r.v / lg - 1 : 0;
+        tb.append(el('tr', {}, el('td', { class: 'num' }, String(i + 1)), el('td', {}, el('b', {}, t.names?.[r.id] || 'Team ' + r.id)), el('td', { class: 'num' }, r.v.toFixed(1)), el('td', { class: 'num' }, lg.toFixed(1)),
+          el('td', { class: 'num ' + (d > 0 ? 'pos' : 'neg') }, `${d > 0 ? '+' : ''}${(d * 100).toFixed(0)}%`), el('td', { class: 'num' }, r.games)));
+      });
+    };
+    posSel.onchange = () => { fillStats(); draw(); }; statSel.onchange = draw;
+    fillStats();
+    main.append(el('div', { class: 'legend' }, `What opposing players at each position produce per game against each team (last ${t.lastN} games), vs league average. Top of the list = softest defense; green = good matchup for overs. Updated ${new Date(t.updated).toLocaleString()}.`));
+    main.append(el('div', { class: 'toolbar', style: 'padding:0 0 10px' }, el('span', { class: 'meta' }, 'Position'), posSel, el('span', { class: 'meta' }, 'Stat'), statSel, refreshBtn));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['#', 'Team', 'Allowed / game', 'League avg', 'vs avg', 'Games'].map((h) => el('th', {}, h)))), tb)));
+    draw();
+  } catch (e) { main.innerHTML = ''; main.append(el('div', { class: 'err' }, 'Defense error: ' + e.message)); }
+}
 
 /* ---------- today (front page) ---------- */
 async function loadToday() {

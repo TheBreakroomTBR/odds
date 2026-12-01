@@ -12,6 +12,9 @@
 [functions.grader]
   schedule = "15 * * * *"
 
+[functions.defense-refresh]
+  schedule = "*/10 13-14 * * *"   # 8:00-9:50 AM ET: defense-vs-position tables
+
 [functions.recommender]
   schedule = "*/10 16 * * *"   # 11:00-11:50 AM ET, one sport per run (UTC cron; use 15 during daylight time)
 
