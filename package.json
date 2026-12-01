@@ -6,6 +6,6 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "check": "for f in lib/*.js netlify/functions/*.js; do node --check $f || exit 1; done && echo OK",
-    "test": "node test/scoring.test.js && node test/recs.test.js && node test/sharpapi.test.js && node test/espn.test.js && node test/daily.test.js"
+    "test": "node test/scoring.test.js && node test/recs.test.js && node test/sharpapi.test.js && node test/espn.test.js && node test/daily.test.js && node test/scratch.test.js && node test/stats.test.js"
   }
 }

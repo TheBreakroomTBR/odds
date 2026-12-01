@@ -324,8 +324,7 @@ async function loadToday() {
     main.append(el('div', { class: 'section' }, `Best of today — all sports (${d.top.length})`));
     const tb = el('tbody');
     d.top.slice(0, 20).forEach((r) => {
-      const btn = el('button', { class: 'btn sm ' + (r.Taken ? '' : 'gold') }, r.Taken ? 'Taken ✓' : 'I took it');
-      if (r.Taken || r.Result !== 'Pending') btn.disabled = true; else btn.onclick = () => takeRec(r, btn);
+      const play = r.Index >= (d.playMin || 75);
       tb.append(el('tr', {},
         el('td', {}, el('span', { class: 'tag' }, (r.Sport || '').toUpperCase())),
         el('td', {}, el('b', {}, r.Pick), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
@@ -333,12 +332,17 @@ async function loadToday() {
         el('td', { class: 'num' }, am(r['Odds Taken'])),
         el('td', { class: 'num' }, r['Model Prob %'] != null ? r['Model Prob %'].toFixed(1) + '%' : '—'),
         idxCell(r.Index, r.Tier),
-        el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, r.Result === 'Pending' ? btn : el('b', {}, r.Result))));
+        el('td', {}, play ? el('span', { class: 'tag good' }, 'PLAY') : el('span', { class: 'tag' }, 'TRACK')),
+        el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, el('b', {}, r.Result === 'Pending' ? '' : r.Result))));
     });
     if (!d.top.length) tb.append(el('tr', {}, el('td', { colspan: 7, class: 'hist' }, 'No 70+ recs logged for today yet. They arrive with the 11 AM scan, or use Generate now on the Recs tab.')));
-    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Sport', 'Pick', 'Start', 'Odds', 'Model', 'Index', ''].map((h) => el('th', {}, h)))), tb)));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Sport', 'Pick', 'Start', 'Odds', 'Model', 'Index', '', 'Result'].map((h) => el('th', {}, h)))), tb)));
 
-    main.append(el('div', { class: 'section' }, '70+ record by sport'));
+    if (d.scratched?.length) {
+      main.append(el('div', { class: 'section', style: 'color:var(--red)' }, `Scratched today (${d.scratched.length}) — voided, not counted`));
+      main.append(el('div', { class: 'card' }, el('table', {}, el('tbody', {}, ...d.scratched.map((r) => el('tr', {}, el('td', {}, el('span', { class: 'tag bad' }, 'OUT')), el('td', {}, r.Pick), el('td', { class: 'hist' }, String(r.Factors || '').split('\n')[0])))))));
+    }
+    main.append(el('div', { class: 'section' }, `Played (${d.playMin || 75}+) record by sport`));
     const sr = el('tbody');
     d.sportRecord.forEach((x) => sr.append(el('tr', {}, el('td', {}, el('b', {}, (x.sport || '').toUpperCase())),
       el('td', { class: 'num' }, recStat(x.all)), el('td', { class: 'num' }, x.all.winPct != null ? x.all.winPct + '%' : '—'), el('td', { class: 'num ' + cls(x.all.units) }, fmtU(x.all.units)),
@@ -358,15 +362,22 @@ async function loadToday() {
 $('#tabRecs').onclick = () => setView('recs');
 
 /* ---------- recommendations ---------- */
+function unitsChart(tl) {
+  const box = el('div', { style: 'padding:6px 14px 0' });
+  if (!tl || tl.length < 2) { box.append(el('div', { class: 'hist' }, tl && tl.length ? `${tl[0].day}: ${fmtU(tl[0].cumUnits)}` : 'Chart appears after 2 days of results')); return box; }
+  const W = 600, H = 120, pad = 6;
+  const ys = tl.map((t) => t.cumUnits), lo = Math.min(0, ...ys), hi = Math.max(0, ...ys), span = hi - lo || 1;
+  const X = (i) => pad + (i * (W - 2 * pad)) / (tl.length - 1), Y = (v) => H - pad - ((v - lo) * (H - 2 * pad)) / span;
+  const pts = tl.map((t, i) => `${X(i).toFixed(1)},${Y(t.cumUnits).toFixed(1)}`).join(' ');
+  const last = ys[ys.length - 1];
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Cumulative units">
+    <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#6f6390" stroke-dasharray="4 4" stroke-width="1"/>
+    <polyline points="${pts}" fill="none" stroke="${last >= 0 ? 'var(--green)' : 'var(--red)'}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+  </svg><div class="hist" style="display:flex;justify-content:space-between"><span>${tl[0].day}</span><span>cumulative units</span><span>${tl[tl.length - 1].day}</span></div>`;
+  return box;
+}
 const recStat = (s) => s && s.n ? `${s.wins}-${s.losses}${s.pushes ? '-' + s.pushes : ''}` : '—';
 const fmtU = (u) => u == null ? '—' : (u > 0 ? '+' : '') + u.toFixed(2) + 'u';
-async function takeRec(r, btn) {
-  const price = prompt(`Odds you got on FanDuel for:\n${r.Pick}\n(rec was ${am(r['Odds Taken'])})`, r['Odds Taken']);
-  if (price === null) return;
-  btn.disabled = true;
-  try { await api('take', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, stake: unit(), price: Number(price) }) }); toast('Logged as your bet'); btn.textContent = 'Taken ✓'; }
-  catch (e) { btn.disabled = false; toast('Failed: ' + e.message); }
-}
 async function generateRecs(btn) {
   btn.disabled = true; btn.textContent = 'Scanning ' + S.sport.toUpperCase() + '…';
   try {
@@ -381,18 +392,19 @@ async function loadRecs() {
     const d = await api('picks'); const R = d.recs; const o = R.overall;
     main.innerHTML = '';
     const k = (v, l) => el('div', { class: 'kpi' }, el('b', {}, v ?? '—'), el('span', {}, l));
-    main.append(el('div', { class: 'legend' }, `Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: every pick with index ≥ 70 and non-negative EV, odds between −300 and +300, up to 12 props per game and 2 per player. 1 unit flat.`));
+    main.append(el('div', { class: 'legend' }, `Every rec at index 75+ counts as played (1 unit at the logged FanDuel price); 70–74 are tracked only. Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: every pick with index ≥ 70 and non-negative EV, odds between −300 and +300, up to 12 props per game and 2 per player. 1 unit flat.`));
+    const P = R.played;
     main.append(el('div', { class: 'kpis' },
-      k(recStat(o), 'Rec record'), k(o.winPct != null ? o.winPct + '%' : '—', `Hit rate (model ${o.expWinPct ?? '—'}%)`), k(fmtU(o.units), 'Units'), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
+      k(recStat(P), `Played record (${R.playMin}+)`), k(P.winPct != null ? P.winPct + '%' : '—', `Played hit rate (model ${P.expWinPct ?? '—'}%)`), k(fmtU(P.units), 'Played units'),
+      k(recStat(o), 'All recs (70+)'), k(o.winPct != null ? o.winPct + '%' : '—', `Hit rate (model ${o.expWinPct ?? '—'}%)`), k(fmtU(o.units), 'Units'), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
       k(o.avgClv != null ? (o.avgClv > 0 ? '+' : '') + o.avgClv + '%' : '—', 'Avg CLV'), k(o.beatClose != null ? o.beatClose + '%' : '—', 'Beat close'),
-      k(recStat(R.last7) + ' · ' + fmtU(R.last7.units), 'Last 7 days'), k(R.streak.length ? R.streak.join('') : '—', 'Last 20 (newest first)')));
+      k(recStat(R.last7) + ' · ' + fmtU(R.last7.units), 'Last 7 days'), k(R.streak.length ? R.streak.join('') : '—', 'Last 20 played (newest first)')));
 
     const bar = el('div', { class: 'toolbar', style: 'padding:0 0 10px' }, el('button', { class: 'btn gold', onclick: (e) => generateRecs(e.currentTarget) }, 'Generate now'), el('span', { class: 'meta' }, `for ${S.sport.toUpperCase()} · ${R.pending.length} pending · ${R.total} total recs`));
     main.append(el('div', { class: 'section' }, 'Open recommendations'), bar);
     const pt = el('tbody');
     R.pending.forEach((r) => {
-      const btn = el('button', { class: 'btn sm ' + (r.Taken ? '' : 'gold') }, r.Taken ? 'Taken ✓' : 'I took it');
-      if (r.Taken) btn.disabled = true; else btn.onclick = () => takeRec(r, btn);
+      const btn = r.Index >= (R.playMin || 75) ? el('span', { class: 'tag good' }, 'PLAY') : el('span', { class: 'tag' }, 'TRACK');
       pt.append(el('tr', {},
         el('td', {}, new Date(r.Commence).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })),
         el('td', {}, (r.Sport || '').toUpperCase()),
@@ -405,13 +417,32 @@ async function loadRecs() {
     if (!R.pending.length) pt.append(el('tr', {}, el('td', { colspan: 9, class: 'hist' }, 'No open recs — nothing currently clears the rule, or the next scan hasn\'t run. Hit Generate now.')));
     main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Start', 'Sport', 'Pick', 'Rec odds', 'Close', 'Model', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), pt)));
 
+    main.append(el('div', { class: 'section' }, `Season by sport — played picks (${R.playMin}+)`));
+    if (!R.sports.length) main.append(el('div', { class: 'legend' }, 'Fills in as played picks get graded (about 3 hours after each game).'));
+    const sg = el('div', { class: 'grid' });
+    R.sports.forEach((x) => {
+      const a = x.all;
+      const card = el('div', { class: 'card' },
+        el('div', { class: 'ch' }, el('div', {}, el('h3', {}, x.sport), el('div', { class: 'meta' }, `${recStat(a)} · ${a.winPct ?? '—'}% hit (model ${a.expWinPct ?? '—'}%) · ROI ${a.roi ?? '—'}% · CLV ${a.avgClv != null ? a.avgClv + '%' : '—'}`)),
+          el('div', { style: 'text-align:right' }, el('div', { class: cls(a.units), style: 'font-size:26px;font-weight:700' }, fmtU(a.units)), el('div', { class: 'meta' }, 'season'))),
+        unitsChart(x.timeline),
+        el('div', { class: 'foot' },
+          el('div', {}, `Last 7: ${recStat(x.last7)} ${fmtU(x.last7.units)} · Last 30: ${recStat(x.last30)} ${fmtU(x.last30.units)}`),
+          el('div', {}, `Props ${recStat(x.props)} ${fmtU(x.props.units)} · Game lines ${recStat(x.games)} ${fmtU(x.games.units)}`),
+          el('div', {}, 'By model: ' + Object.entries(x.byModel).map(([m, v]) => `${m} ${recStat(v)} ${fmtU(v.units)}`).join(' · ')),
+          el('details', {}, el('summary', {}, 'Week by week'), el('table', {}, el('thead', {}, el('tr', {}, ['Week of', 'W-L', 'Hit %', 'Units', 'CLV'].map((h) => el('th', {}, h)))),
+            el('tbody', {}, ...x.weekly.map((w) => el('tr', {}, el('td', {}, w.week), el('td', { class: 'num' }, recStat(w)), el('td', { class: 'num' }, w.winPct != null ? w.winPct + '%' : '—'), el('td', { class: 'num ' + cls(w.units) }, fmtU(w.units)), el('td', { class: 'num ' + cls(w.avgClv) }, w.avgClv != null ? w.avgClv + '%' : '—'))))))));
+      sg.append(card);
+    });
+    main.append(sg);
+
     main.append(el('div', { class: 'section' }, 'How the recs are doing'));
     const row = (name, s) => el('tr', {}, el('td', {}, name), el('td', { class: 'num' }, s.n), el('td', { class: 'num' }, recStat(s)), el('td', { class: 'num' }, s.winPct != null ? s.winPct + '%' : '—'), el('td', { class: 'num' }, s.expWinPct != null ? s.expWinPct + '%' : '—'), el('td', { class: 'num ' + cls(s.units) }, fmtU(s.units)), el('td', { class: 'num ' + cls(s.roi) }, s.roi != null ? s.roi + '%' : '—'), el('td', { class: 'num ' + cls(s.avgClv) }, s.avgClv != null ? s.avgClv + '%' : '—'));
     const head = () => el('thead', {}, el('tr', {}, ['Split', 'N', 'W-L', 'Hit %', 'Model %', 'Units', 'ROI', 'CLV'].map((h) => el('th', {}, h))));
     const groupRows = (title, g) => Object.entries(g).sort((a, b) => b[1].n - a[1].n).map(([kk, s]) => row(`${title}: ${kk}`, s));
     main.append(el('div', { class: 'card' }, el('table', {}, head(), el('tbody', {},
       row('All recs', o), row('Last 7 days', R.last7), row('Last 30 days', R.last30),
-      row('You took', R.taken), row('You passed', R.notTaken),
+      row(`Played (${R.playMin}+)`, R.played), row(`Tracked only (<${R.playMin})`, R.trackedOnly),
       ...groupRows('Model', R.byModel || {}), ...groupRows('Tier', R.byTier), ...groupRows('Type', R.byKind), ...groupRows('Sport', R.bySport), ...groupRows('Market', R.byMarket)))));
 
     if (R.daily.length) {
@@ -424,7 +455,7 @@ async function loadRecs() {
     const gt = el('tbody');
     R.recent.forEach((r) => gt.append(el('tr', {},
       el('td', {}, new Date(r.Commence).toLocaleDateString()), el('td', {}, (r.Sport || '').toUpperCase()),
-      el('td', {}, el('b', {}, r.Pick), r.Taken ? el('span', { class: 'tag good', style: 'margin-left:6px' }, 'TAKEN') : null),
+      el('td', {}, el('b', {}, r.Pick), r.Index >= (R.playMin || 75) ? el('span', { class: 'tag good', style: 'margin-left:6px' }, 'PLAY') : null),
       el('td', { class: 'num' }, am(r['Odds Taken'])), el('td', { class: 'num' }, r.Index), el('td', { class: 'num ' + cls(r['CLV %']) }, r['CLV %'] != null ? r['CLV %'] + '%' : '—'),
       el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, el('b', {}, r.Result)), el('td', { class: 'num' }, r.Actual ?? ''),
       el('td', { class: 'num ' + cls(r.Profit) }, r.Profit != null ? fmtU(r.Profit / (r.Stake || 1)) : ''))));
