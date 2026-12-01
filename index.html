@@ -266,15 +266,15 @@ async function loadTracker() {
     const o = d.overall;
     const k = (v, l) => el('div', { class: 'kpi' }, el('b', {}, v ?? '—'), el('span', {}, l));
     main.append(el('div', { class: 'kpis' },
-      k(d.total, 'Your picks logged'), k(d.pending, 'Pending'), k(o.n ? `${o.wins}-${o.losses}` : '—', 'Record'),
-      k(o.winPct != null ? o.winPct + '%' : '—', `Win % (model said ${o.expWinPct ?? '—'}%)`), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
+      k(d.total, 'Picks tracked'), k(d.pending, 'Pending'), k(o.n ? `${o.wins}-${o.losses}` : '—', 'Wins-Losses'),
+      k(o.winPct != null ? o.winPct + '%' : '—', `Hit % (model said ${o.expWinPct ?? '—'}%)`), k(o.roi != null ? o.roi + '%' : '—', 'ROI (1u flat)'),
       k(o.avgClv != null ? (o.avgClv > 0 ? '+' : '') + o.avgClv + '%' : '—', 'Avg CLV'), k(o.beatClose != null ? o.beatClose + '%' : '—', 'Beat the close')));
     main.append(el('div', { class: 'section' }, 'Does the index work? — calibration'));
     main.append(el('div', { class: 'legend' }, 'If the index is real, higher buckets should show higher win % and positive CLV. Give it 200+ graded picks before trusting a bucket; CLV stabilizes much faster than win %.'));
     const row = (name, s) => el('tr', {}, el('td', {}, name), el('td', { class: 'num' }, s.n), el('td', { class: 'num' }, s.n ? `${s.wins}-${s.losses}` : '—'), el('td', { class: 'num' }, s.winPct != null ? s.winPct + '%' : '—'), el('td', { class: 'num' }, s.expWinPct != null ? s.expWinPct + '%' : '—'), el('td', { class: 'num ' + cls(s.roi) }, s.roi != null ? s.roi + '%' : '—'), el('td', { class: 'num ' + cls(s.avgClv) }, s.avgClv != null ? s.avgClv + '%' : '—'));
     const head = el('thead', {}, el('tr', {}, ['Group', 'N', 'W-L', 'Win %', 'Model %', 'ROI', 'Avg CLV'].map((h) => el('th', {}, h))));
     main.append(el('div', { class: 'card' }, el('table', {}, head, el('tbody', {},
-      ...d.calibration.map((c) => row('Index ' + c.range, c)), row('Bets only', d.byType.Bet), row('Tracked only', d.byType.Tracked), row('Recommendations', d.byType.Rec), row('Game lines', d.byKind.Game), row('Props', d.byKind.Prop)))));
+      ...d.calibration.map((c) => row('Index ' + c.range, c)), row('All tracked', d.byType.Rec), row('Game lines', d.byKind.Game), row('Props', d.byKind.Prop)))));
     main.append(el('div', { class: 'section' }, 'Recent picks'));
     const tb = el('tbody');
     d.recent.forEach((p) => tb.append(el('tr', {},
@@ -324,7 +324,6 @@ async function loadToday() {
     main.append(el('div', { class: 'section' }, `Best of today — all sports (${d.top.length})`));
     const tb = el('tbody');
     d.top.slice(0, 20).forEach((r) => {
-      const play = r.Index >= (d.playMin || 75);
       tb.append(el('tr', {},
         el('td', {}, el('span', { class: 'tag' }, (r.Sport || '').toUpperCase())),
         el('td', {}, el('b', {}, r.Pick), el('details', {}, el('summary', {}, 'why'), ...(r.Factors || '').split('\n').map((f) => el('div', { class: 'hist' }, f)))),
@@ -332,17 +331,16 @@ async function loadToday() {
         el('td', { class: 'num' }, am(r['Odds Taken'])),
         el('td', { class: 'num' }, r['Model Prob %'] != null ? r['Model Prob %'].toFixed(1) + '%' : '—'),
         idxCell(r.Index, r.Tier),
-        el('td', {}, play ? el('span', { class: 'tag good' }, 'PLAY') : el('span', { class: 'tag' }, 'TRACK')),
         el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, el('b', {}, r.Result === 'Pending' ? '' : r.Result))));
     });
     if (!d.top.length) tb.append(el('tr', {}, el('td', { colspan: 7, class: 'hist' }, 'No 70+ recs logged for today yet. They arrive with the 11 AM scan, or use Generate now on the Recs tab.')));
-    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Sport', 'Pick', 'Start', 'Odds', 'Model', 'Index', '', 'Result'].map((h) => el('th', {}, h)))), tb)));
+    main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Sport', 'Pick', 'Start', 'Odds', 'Model', 'Index', 'Result'].map((h) => el('th', {}, h)))), tb)));
 
     if (d.scratched?.length) {
       main.append(el('div', { class: 'section', style: 'color:var(--red)' }, `Scratched today (${d.scratched.length}) — voided, not counted`));
       main.append(el('div', { class: 'card' }, el('table', {}, el('tbody', {}, ...d.scratched.map((r) => el('tr', {}, el('td', {}, el('span', { class: 'tag bad' }, 'OUT')), el('td', {}, r.Pick), el('td', { class: 'hist' }, String(r.Factors || '').split('\n')[0])))))));
     }
-    main.append(el('div', { class: 'section' }, `Played (${d.playMin || 75}+) record by sport`));
+    main.append(el('div', { class: 'section' }, `Tracked picks — wins & losses by sport · today ${recStat(d.todayRecord)}`));
     const sr = el('tbody');
     d.sportRecord.forEach((x) => sr.append(el('tr', {}, el('td', {}, el('b', {}, (x.sport || '').toUpperCase())),
       el('td', { class: 'num' }, recStat(x.all)), el('td', { class: 'num' }, x.all.winPct != null ? x.all.winPct + '%' : '—'), el('td', { class: 'num ' + cls(x.all.units) }, fmtU(x.all.units)),
@@ -392,19 +390,17 @@ async function loadRecs() {
     const d = await api('picks'); const R = d.recs; const o = R.overall;
     main.innerHTML = '';
     const k = (v, l) => el('div', { class: 'kpi' }, el('b', {}, v ?? '—'), el('span', {}, l));
-    main.append(el('div', { class: 'legend' }, `Every rec at index 75+ counts as played (1 unit at the logged FanDuel price); 70–74 are tracked only. Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: every pick with index ≥ 70 and non-negative EV, odds between −300 and +300, up to 12 props per game and 2 per player. 1 unit flat.`));
-    const P = R.played;
+    main.append(el('div', { class: 'legend' }, `Wins and losses come from every tracked recommendation (1 unit flat at the logged FanDuel price), not from bets you place. Recommendations are generated once a day around 11 AM ET (game lines up to 30h out, props up to 24h out), logged once at the FanDuel price available then, and graded whether or not you bet them. Rule: every pick with index ≥ 70 and non-negative EV, odds between −300 and +300, up to 12 props per game and 2 per player. 1 unit flat.`));
     main.append(el('div', { class: 'kpis' },
-      k(recStat(P), `Played record (${R.playMin}+)`), k(P.winPct != null ? P.winPct + '%' : '—', `Played hit rate (model ${P.expWinPct ?? '—'}%)`), k(fmtU(P.units), 'Played units'),
-      k(recStat(o), 'All recs (70+)'), k(o.winPct != null ? o.winPct + '%' : '—', `Hit rate (model ${o.expWinPct ?? '—'}%)`), k(fmtU(o.units), 'Units'), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
+      k(recStat(o), 'Wins-Losses (tracked)'), k(o.winPct != null ? o.winPct + '%' : '—', `Hit rate (model ${o.expWinPct ?? '—'}%)`), k(fmtU(o.units), 'Units'), k(o.roi != null ? o.roi + '%' : '—', 'ROI'),
       k(o.avgClv != null ? (o.avgClv > 0 ? '+' : '') + o.avgClv + '%' : '—', 'Avg CLV'), k(o.beatClose != null ? o.beatClose + '%' : '—', 'Beat close'),
-      k(recStat(R.last7) + ' · ' + fmtU(R.last7.units), 'Last 7 days'), k(R.streak.length ? R.streak.join('') : '—', 'Last 20 played (newest first)')));
+      k(recStat(R.last7) + ' · ' + fmtU(R.last7.units), 'Last 7 days'), k(R.streak.length ? R.streak.join('') : '—', 'Last 20 (newest first)')));
 
     const bar = el('div', { class: 'toolbar', style: 'padding:0 0 10px' }, el('button', { class: 'btn gold', onclick: (e) => generateRecs(e.currentTarget) }, 'Generate now'), el('span', { class: 'meta' }, `for ${S.sport.toUpperCase()} · ${R.pending.length} pending · ${R.total} total recs`));
     main.append(el('div', { class: 'section' }, 'Open recommendations'), bar);
     const pt = el('tbody');
     R.pending.forEach((r) => {
-      const btn = r.Index >= (R.playMin || 75) ? el('span', { class: 'tag good' }, 'PLAY') : el('span', { class: 'tag' }, 'TRACK');
+      const btn = el('span', { class: 'tag' }, 'TRACKED');
       pt.append(el('tr', {},
         el('td', {}, new Date(r.Commence).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })),
         el('td', {}, (r.Sport || '').toUpperCase()),
@@ -417,8 +413,8 @@ async function loadRecs() {
     if (!R.pending.length) pt.append(el('tr', {}, el('td', { colspan: 9, class: 'hist' }, 'No open recs — nothing currently clears the rule, or the next scan hasn\'t run. Hit Generate now.')));
     main.append(el('div', { class: 'card' }, el('table', {}, el('thead', {}, el('tr', {}, ['Start', 'Sport', 'Pick', 'Rec odds', 'Close', 'Model', 'EV', 'Index', ''].map((h) => el('th', {}, h)))), pt)));
 
-    main.append(el('div', { class: 'section' }, `Season by sport — played picks (${R.playMin}+)`));
-    if (!R.sports.length) main.append(el('div', { class: 'legend' }, 'Fills in as played picks get graded (about 3 hours after each game).'));
+    main.append(el('div', { class: 'section' }, 'Season by sport — tracked picks'));
+    if (!R.sports.length) main.append(el('div', { class: 'legend' }, 'Fills in as tracked picks get graded (about 3 hours after each game).'));
     const sg = el('div', { class: 'grid' });
     R.sports.forEach((x) => {
       const a = x.all;
@@ -442,7 +438,6 @@ async function loadRecs() {
     const groupRows = (title, g) => Object.entries(g).sort((a, b) => b[1].n - a[1].n).map(([kk, s]) => row(`${title}: ${kk}`, s));
     main.append(el('div', { class: 'card' }, el('table', {}, head(), el('tbody', {},
       row('All recs', o), row('Last 7 days', R.last7), row('Last 30 days', R.last30),
-      row(`Played (${R.playMin}+)`, R.played), row(`Tracked only (<${R.playMin})`, R.trackedOnly),
       ...groupRows('Model', R.byModel || {}), ...groupRows('Tier', R.byTier), ...groupRows('Type', R.byKind), ...groupRows('Sport', R.bySport), ...groupRows('Market', R.byMarket)))));
 
     if (R.daily.length) {
@@ -455,7 +450,7 @@ async function loadRecs() {
     const gt = el('tbody');
     R.recent.forEach((r) => gt.append(el('tr', {},
       el('td', {}, new Date(r.Commence).toLocaleDateString()), el('td', {}, (r.Sport || '').toUpperCase()),
-      el('td', {}, el('b', {}, r.Pick), r.Index >= (R.playMin || 75) ? el('span', { class: 'tag good', style: 'margin-left:6px' }, 'PLAY') : null),
+      el('td', {}, el('b', {}, r.Pick), null),
       el('td', { class: 'num' }, am(r['Odds Taken'])), el('td', { class: 'num' }, r.Index), el('td', { class: 'num ' + cls(r['CLV %']) }, r['CLV %'] != null ? r['CLV %'] + '%' : '—'),
       el('td', { class: r.Result === 'Win' ? 'pos' : r.Result === 'Loss' ? 'neg' : '' }, el('b', {}, r.Result)), el('td', { class: 'num' }, r.Actual ?? ''),
       el('td', { class: 'num ' + cls(r.Profit) }, r.Profit != null ? fmtU(r.Profit / (r.Stake || 1)) : ''))));
