@@ -4,12 +4,14 @@
 // Set REC_ROTATE=false to scan every sport in each run instead.
 const { run } = require('../../lib/recs');
 const { json } = require('../../lib/util');
+const blobs = require('../../lib/blobs');
 const { lockDouble } = require('../../lib/daily');
 const { checkScratches } = require('../../lib/scratch');
 
 const ORDER = ['nba', 'nfl', 'nhl', 'ncaab', 'ncaaf'];
 
-exports.handler = async () => {
+exports.handler = async (event) => {
+  blobs.connect(event);
   try {
     const now = new Date();
     const rotate = process.env.REC_ROTATE !== 'false';

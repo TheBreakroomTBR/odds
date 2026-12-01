@@ -3,8 +3,10 @@
 const { run } = require('../../lib/recs');
 const { SPORTS } = require('../../lib/sports');
 const { json } = require('../../lib/util');
+const blobs = require('../../lib/blobs');
 
 exports.handler = async (event) => {
+  blobs.connect(event);
   if (event.httpMethod !== 'POST') return json(405, { error: 'POST only' });
   const s = (event.queryStringParameters?.sport || '').toLowerCase();
   if (s && !SPORTS[s]) return json(400, { error: `Unknown sport ${s}` });
