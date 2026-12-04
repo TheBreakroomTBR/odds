@@ -3,9 +3,11 @@
 const { SPORTS } = require('../../lib/sports');
 const sharp = require('../../lib/sharpapi');
 const sgo = require('../../lib/sgo');
+const blobs = require('../../lib/blobs');
 const { json } = require('../../lib/util');
 
 exports.handler = async (event) => {
+  blobs.connect(event);
   const s = (event.queryStringParameters?.sport || 'nba').toLowerCase();
   const cfg = SPORTS[s];
   if (!cfg) return json(400, { error: `Unknown sport ${s}` });

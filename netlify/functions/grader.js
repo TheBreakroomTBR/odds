@@ -12,7 +12,8 @@ function profit(result, odds, stake) {
   return 0;
 }
 
-exports.handler = async () => {
+exports.handler = async (event) => {
+  blobs.connect(event);
   try {
     const now = Date.now();
     const recs = (await at.list(`{Result}='Pending'`, 500)).map((r) => ({ id: r.id, ...r.fields }))

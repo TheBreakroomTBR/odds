@@ -1,6 +1,7 @@
 // GET  /api/today        → front page: today's best recs across every sport, the Daily Double, and records
 // POST /api/today?lock=1 → lock today's Daily Double now (otherwise the scheduled recommender locks it)
 const at = require('../../lib/airtable');
+const blobs = require('../../lib/blobs');
 const { json } = require('../../lib/util');
 const { summarize, isPlayed, PLAY_MIN_INDEX } = require('../../lib/stats');
 const { etDay, candidates, bestDouble, lockDouble } = require('../../lib/daily');
@@ -9,6 +10,7 @@ const { checkScratches } = require('../../lib/scratch');
 const GRADED = ['Win', 'Loss', 'Push'];
 
 exports.handler = async (event) => {
+  blobs.connect(event);
   try {
     if (event.httpMethod === 'POST') {
       const dd = await lockDouble();

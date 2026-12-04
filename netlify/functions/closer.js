@@ -8,7 +8,8 @@ const { amToDec, amToProb, devig2, json } = require('../../lib/util');
 const { checkScratches } = require('../../lib/scratch');
 const MK = { ML: 'h2h', Spread: 'spreads', Total: 'totals' };
 
-exports.handler = async () => {
+exports.handler = async (event) => {
+  blobs.connect(event);
   try {
     const scratch = await checkScratches().catch((e) => ({ error: e.message }));
     if (scratch.voided) console.log('scratches', JSON.stringify(scratch.log));
