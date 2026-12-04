@@ -137,7 +137,7 @@ async function loadBoard() {
   try {
     S.board = await api('board?sport=' + S.sport);
     S.props = {};
-    if (S.board.quota?.provider === 'sharpapi') $('#quota').textContent = 'Odds: SharpAPI (free)'; else if (S.board.quota?.remaining) $('#quota').textContent = `Odds API: ${S.board.quota.remaining} left`;
+    if (S.board.quota?.provider === 'sharpapi') { const q = S.board.quota, at = q.asOf ? new Date(q.asOf).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''; $('#quota').textContent = q.stale ? `Odds as of ${at} (rate limit — cached)` : `Odds: SharpAPI · ${at}`; $('#quota').style.color = q.stale ? 'var(--amber)' : ''; } else if (S.board.quota?.remaining) $('#quota').textContent = `Odds API: ${S.board.quota.remaining} left`;
     renderBoard();
   } catch (e) { main.innerHTML = ''; main.append(el('div', { class: 'err' }, 'Error: ' + e.message)); }
 }
